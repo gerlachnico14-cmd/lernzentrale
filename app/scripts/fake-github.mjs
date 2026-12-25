@@ -1,6 +1,6 @@
 // Nachgebautes GitHub zum Durchklicken auf diesem PC. Hält alles nur im Arbeitsspeicher.
 // Aufruf: node scripts/fake-github.mjs, App dazu mit VITE_GITHUB_API=http://127.0.0.1:8787 bauen.
-// Steuerung: /_test/aus, /_test/an, /_test/abgelaufen, /_test/gueltig, /_test/oeffentlich, /_test/privat, /_test/konflikt, /_test/stand
+// Steuerung: /_test/aus, /_test/an, /_test/abgelaufen, /_test/gueltig, /_test/oeffentlich, /_test/privat, /_test/konflikt, /_test/stand, /_test/neu (Inhalte neu einlesen)
 import { readdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, relative, sep } from 'node:path'
@@ -9,11 +9,14 @@ import { FakeGithub, SCHLUESSEL } from '../test/fakeGithub.mjs'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
 const git = new FakeGithub()
-for (const e of readdirSync(inhalte, { recursive: true, withFileTypes: true })) {
-  const pfad = join(e.parentPath, e.name)
-  const rel = relative(inhalte, pfad).split(sep).join('/')
-  if (e.isFile() && !rel.startsWith('.git/')) git.lege(rel, readFileSync(pfad))
+function einlesen() {
+  for (const e of readdirSync(inhalte, { recursive: true, withFileTypes: true })) {
+    const pfad = join(e.parentPath, e.name)
+    const rel = relative(inhalte, pfad).split(sep).join('/')
+    if (e.isFile() && !rel.startsWith('.git/')) git.lege(rel, readFileSync(pfad))
+  }
 }
+einlesen()
 
 const KOPF = {
   'Access-Control-Allow-Origin': '*',
@@ -32,6 +35,7 @@ const schalter = {
     git.vorSchreiben = () => (n-- > 0 ? 409 : undefined)
   },
   stand: () => {},
+  neu: einlesen,
 }
 
 createServer(async (anfrage, antwort) => {
