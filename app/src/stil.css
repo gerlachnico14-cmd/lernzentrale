@@ -658,8 +658,15 @@ kbd {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 12px 28px;
 }
+/* Tabellen und Code brauchen die ganze Breite. */
+.zweispaltig:has(> :first-child :is(table, pre)) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .zweispaltig > :first-child {
   font-weight: 600;
+}
+.zweispaltig .text + .text {
+  margin-top: 1em;
 }
 .art {
   font-size: 0.85rem;
