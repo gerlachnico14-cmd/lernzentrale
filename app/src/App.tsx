@@ -1,0 +1,130 @@
+import { lazy, Suspense, useEffect } from 'react'
+import { useLager } from './daten/lager'
+import { lernliste } from './daten/lernstand'
+import { istModul, MODULE, modulVon } from './daten/typen'
+import { gehe, useOrt } from './ort'
+import { Einstellungen } from './seiten/Einstellungen'
+import { Lernen } from './seiten/Lernen'
+import { Modul } from './seiten/Modul'
+import { Quiz } from './seiten/Quiz'
+import { Start } from './seiten/Start'
+import { Vorschau } from './seiten/Vorschau'
+import { AbgleichAnzeige, modulFarbe } from './teile/Kleinteile'
+
+const PdfAnsicht = lazy(() => import('./seiten/PdfAnsicht'))
+
+export function App({ update }: { update?: () => void }) {
+  const l = useLager()
+  const { pfad, suche } = useOrt()
+  const design = l.einstellung<string>('design', 'system')
+
+  useEffect(() => {
+    if (design === 'system') delete document.documentElement.dataset.design
+    else document.documentElement.dataset.design = design
+  }, [design])
+
+  // Eine neue Programmversion nur auf der Startseite laden, nie mitten im Lernen.
+  const aufStart = pfad.length === 0 && !suche.has('pdf')
+  useEffect(() => {
+    if (update && aufStart) update()
+  }, [update, aufStart])
+
+  if (!l.bereit) return null
+
+  const wunsch = suche.get('modul') ?? undefined
+  const modul = istModul(wunsch) ? wunsch : undefined
+  const thema = suche.get('thema') ?? undefined
+  const pdf = suche.get('pdf')
+
+  const meldungen = (
+    <>
+      {l.speicherFehler && <p className="hinweis schlecht oben">{l.speicherFehler}</p>}
+      {l.abgleich.fehler?.art === 'schluessel' && pfad[0] !== 'einstellungen' && (
+        <p className="hinweis schlecht oben">
+          Dein GitHub-Schlüssel ist abgelaufen. Du kannst weiterlernen, alles bleibt auf diesem Gerät.{' '}
+          <button onClick={() => gehe('/einstellungen')}>Neuen Schlüssel eintragen</button>
+        </p>
+      )}
+    </>
+  )
+
+  let inhalt: React.ReactNode
+  if (pfad[0] === 'lernen' || pfad[0] === 'quiz') {
+    inhalt = (
+      <>
+        {l.speicherFehler && meldungen}
+        {pfad[0] === 'lernen' ? <Lernen key={suche.get('modul') ?? ''} modul={modul} thema={thema} /> : <Quiz modul={modul} thema={thema} />}
+      </>
+    )
+  } else {
+    inhalt = (
+      <div className="rahmen">
+        <Leiste aktiv={pfad} />
+        <div className="seite">
+          {meldungen}
+          {pfad[0] === 'modul' && istModul(pfad[1]) ? (
+            <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
+          ) : pfad[0] === 'vorschau' ? (
+            <Vorschau modul={modul} />
+          ) : pfad[0] === 'einstellungen' ? (
+            <Einstellungen />
+          ) : (
+            <Start />
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {inhalt}
+      {pdf && (
+        <Suspense fallback={<div className="pdf" />}>
+          <PdfAnsicht key={pdf} dateiId={pdf} sprung={Number(suche.get('seite')) || undefined} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
+function Leiste({ aktiv }: { aktiv: string[] }) {
+  const l = useLager()
+  const liste = lernliste(l.inhalte.karten(), l.stand, new Date())
+  const faellig = new Map<string, number>()
+  for (const k of liste.faellig) {
+    const m = modulVon(k.id)!
+    faellig.set(m, (faellig.get(m) ?? 0) + 1)
+  }
+  const module = [...MODULE].sort((a, b) => {
+    const za = l.stand.klausurZeit(a.id) ?? Infinity
+    const zb = l.stand.klausurZeit(b.id) ?? Infinity
+    return za === zb ? 0 : za - zb
+  })
+
+  return (
+    <nav className="leiste" aria-label="Hauptmenü">
+      <button aria-current={aktiv.length === 0} onClick={() => gehe('/')}>
+        Start
+      </button>
+      <div className="module">
+        {module.map((m) => (
+          <button key={m.id} style={modulFarbe(m.id)} aria-current={aktiv[1] === m.id} onClick={() => gehe(`/modul/${m.id}`)}>
+            <span className="punkt" aria-hidden />
+            <span className="name">{m.name}</span>
+            {faellig.has(m.id) && <small aria-label="fällige Karten">{faellig.get(m.id)}</small>}
+          </button>
+        ))}
+      </div>
+      <div className="unten">
+        <button aria-current={aktiv[0] === 'vorschau'} onClick={() => gehe('/vorschau')}>
+          Vorschau
+        </button>
+        <button aria-current={aktiv[0] === 'einstellungen'} onClick={() => gehe('/einstellungen')}>
+          Einstellungen
+        </button>
+        <AbgleichAnzeige />
+      </div>
+    </nav>
+  )
+}

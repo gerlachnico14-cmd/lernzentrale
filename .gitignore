@@ -1,0 +1,30 @@
+# Öffentliches Repository: nur Programmcode der App.
+# Erst alles sperren, dann einzeln erlauben.
+/*
+!/app/
+!/.github/
+!/.githooks/
+!/.gitignore
+!/.gitattributes
+!/README.md
+
+# Ausdrücklich gesperrt: Unterlagen, daraus Erstelltes, Lernstand, Persönliches
+/Lerninhalte/
+/arbeitsdaten/
+/inhalte/
+/PROMPT*.md
+/CLAUDE.md
+/.claude/
+
+# Nie im Code-Repository
+*.pdf
+*.zip
+*.jsonl
+.env
+.env.*
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.log
+*.tsbuildinfo

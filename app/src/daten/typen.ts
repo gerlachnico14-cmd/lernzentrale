@@ -1,0 +1,140 @@
+// Verbindliches Datenformat für Inhalte und Lernstand.
+
+export const MODULE = [
+  { id: 'rewe', name: 'Rechnungswesen' },
+  { id: 'fp', name: 'Fortgeschrittene Programmierung' },
+  { id: 'algo', name: 'Algorithmen und Datenstrukturen' },
+  { id: 'netze', name: 'Computernetzwerke' },
+  { id: 'wima', name: 'Wirtschaftsmathematik' },
+  { id: 'wi', name: 'Wirtschaftsinformatik' },
+] as const
+
+export type ModulId = (typeof MODULE)[number]['id']
+
+export function istModul(wert: string | undefined): wert is ModulId {
+  return MODULE.some((m) => m.id === wert)
+}
+
+/** Jede ID beginnt mit dem Modulkürzel, z. B. „rewe-rechengroessen-k-001“. */
+export function modulVon(id: string): ModulId | undefined {
+  const kuerzel = id.split('-')[0]
+  return istModul(kuerzel) ? kuerzel : undefined
+}
+
+// ---------- Inhalte (von Claude erstellt, im privaten Repository) ----------
+
+export interface Quelle {
+  /** ID aus dateien.json */
+  datei: string
+  /** Seite im PDF, ab 1 gezählt */
+  seite: number
+  /** aufgedruckte Seitenzahl, wenn sie von der PDF-Seite abweicht */
+  folie?: string
+}
+
+interface Basis {
+  id: string
+  thema: string
+  version: number
+  quellen: Quelle[]
+  herkunft: 'unterlagen' | 'ergaenzung'
+  loesungVon?: 'offiziell' | 'claude'
+  entfernt?: boolean
+}
+
+export interface Karte extends Basis {
+  typ: 'karte'
+  vorne: string
+  hinten: string
+}
+
+export interface McFrage extends Basis {
+  typ: 'mc'
+  frage: string
+  antworten: { text: string; richtig: boolean; warum?: string }[]
+  erklaerung: string
+}
+
+export interface OffeneFrage extends Basis {
+  typ: 'offen'
+  frage: string
+  loesung: string
+  erklaerung?: string
+  punkte?: number
+}
+
+export type Eintrag = Karte | McFrage | OffeneFrage
+
+export interface ThemenDatei {
+  format: 1
+  modul: ModulId
+  thema: string
+  eintraege: Eintrag[]
+}
+
+export interface Thema {
+  id: string
+  titel: string
+  /** Klausurgewicht 1 (selten) bis 3 (sehr wichtig) */
+  gewicht: 1 | 2 | 3
+}
+
+export interface ThemenListe {
+  modul: ModulId
+  themen: Thema[]
+}
+
+export interface Datei {
+  id: string
+  modul: ModulId
+  name: string
+  /** Pfad im privaten Repository */
+  pfad: string
+  seiten: number
+  gruppe: 'skript' | 'klausur' | 'sonstiges'
+  themen?: string[]
+}
+
+export interface Klausur {
+  /** Ortszeit ohne Zeitzone, z. B. „2027-01-25T14:00“ */
+  beginn: string
+  ende?: string
+  raum?: string
+  hinweis?: string
+}
+
+export interface ModulDatei {
+  klausuren: Partial<Record<ModulId, Klausur>>
+}
+
+// ---------- Lernstand (nur Ereignisse, je Gerät eigene Dateien) ----------
+
+export type Note = 1 | 2 | 3 | 4
+export type Status = 'entwurf' | 'angenommen' | 'verworfen'
+
+/** Felder, die der Nutzer an einem Eintrag ändern darf */
+export type Aenderung = Partial<{
+  vorne: string
+  hinten: string
+  frage: string
+  loesung: string
+  erklaerung: string
+  antworten: McFrage['antworten']
+}>
+
+export type EreignisInhalt =
+  | { art: 'karte'; eintrag: string; note: Note }
+  | { art: 'quiz'; eintrag: string; richtig: boolean }
+  | { art: 'status'; eintraege: string[]; status: Status }
+  | { art: 'bearbeitet'; eintrag: string; felder: Aenderung | null; basis: number }
+  | { art: 'termin'; modul: ModulId; klausur: Klausur | null }
+  | { art: 'einstellung'; name: string; wert: string | number | boolean }
+  | { art: 'seite'; datei: string; seite: number }
+  | { art: 'zurueck'; ereignis: string }
+
+export type Ereignis = EreignisInhalt & {
+  id: string
+  geraet: string
+  /** UTC, ISO 8601 */
+  zeit: string
+}

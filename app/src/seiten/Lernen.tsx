@@ -1,0 +1,185 @@
+import { createEmptyCard } from 'ts-fsrs'
+import { useEffect, useState } from 'react'
+import { lager, useLager } from '../daten/lager'
+import { abstandText, bewerte, lernliste } from '../daten/lernstand'
+import { modulVon, type ModulId, type Note } from '../daten/typen'
+import { useOrt, zurueck } from '../ort'
+import { Bearbeiten } from '../teile/Bearbeiten'
+import { Leer, modulFarbe, Quellen, useTasten } from '../teile/Kleinteile'
+import { Text } from '../teile/Text'
+import { NEU_PRO_TAG } from './Start'
+
+const NOTEN: [Note, string, string][] = [
+  [1, 'Nochmal', 'nochmal'],
+  [2, 'Schwer', 'schwer'],
+  [3, 'Gut', 'gut'],
+  [4, 'Leicht', 'leicht'],
+]
+
+export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
+  const l = useLager()
+  const { suche } = useOrt()
+  const pdfOffen = suche.has('pdf')
+  const [jetzt, setJetzt] = useState(() => new Date())
+  const [aktuellId, setAktuellId] = useState<string>()
+  const [offen, setOffen] = useState(false)
+  const [bearbeiten, setBearbeiten] = useState(false)
+  const [speichert, setSpeichert] = useState(false)
+  const [extra, setExtra] = useState(0)
+  const [verlauf, setVerlauf] = useState<{ ereignis: string; karte: string }[]>([])
+
+  const karten = l.inhalte
+    .karten()
+    .filter((k) => (!modul || modulVon(k.id) === modul) && (!thema || k.thema === thema))
+  const liste = lernliste(karten, l.stand, jetzt)
+  const neuFrei = Math.max(0, l.einstellung('neuProTag', NEU_PRO_TAG) + extra - l.stand.neuePro(jetzt))
+  const neu = liste.neu.slice(0, neuFrei)
+  const reihe = [...liste.faellig, ...neu, ...liste.gleich]
+
+  // Die gezeigte Karte bleibt stehen, auch wenn der Abgleich inzwischen Neues bringt.
+  const gehalten = karten.find((k) => k.id === aktuellId && l.stand.statusVon(k.id) === 'angenommen')
+  const karte = gehalten ?? reihe[0]
+  useEffect(() => {
+    if (karte && karte.id !== aktuellId) {
+      setAktuellId(karte.id)
+      setOffen(false)
+    }
+  }, [karte?.id, aktuellId])
+
+  const fertig = !karte
+  useEffect(() => {
+    if (fertig) void lager.gleicheAb()
+  }, [fertig])
+  useEffect(() => () => void lager.gleicheAb(), [])
+
+  // Beim Warten auf den nächsten Lernschritt regelmäßig nachsehen.
+  useEffect(() => {
+    if (!fertig) return
+    const takt = setInterval(() => setJetzt(new Date()), 15_000)
+    return () => clearInterval(takt)
+  }, [fertig])
+
+  async function werte(note: Note) {
+    if (!karte || !offen || speichert) return
+    setSpeichert(true)
+    try {
+      const e = await lager.melde({ art: 'karte', eintrag: karte.id, note })
+      setVerlauf((v) => [...v, { ereignis: e.id, karte: karte.id }])
+      const nun = new Date()
+      setJetzt(nun)
+      setOffen(false)
+      // Nicht sofort dieselbe Karte, solange es andere gibt.
+      setAktuellId(reihe.find((k) => k.id !== karte.id)?.id)
+    } finally {
+      setSpeichert(false)
+    }
+  }
+
+  async function nimmZurueck() {
+    const letzte = verlauf.at(-1)
+    if (!letzte || speichert) return
+    await lager.melde({ art: 'zurueck', ereignis: letzte.ereignis })
+    setVerlauf((v) => v.slice(0, -1))
+    setAktuellId(letzte.karte)
+    setOffen(true)
+  }
+
+  const beenden = () => zurueck(modul ? `/modul/${modul}` : '/')
+  useTasten(
+    {
+      ' ': () => (offen ? void werte(3) : setOffen(true)),
+      Enter: () => (offen ? void werte(3) : setOffen(true)),
+      '1': () => void werte(1),
+      '2': () => void werte(2),
+      '3': () => void werte(3),
+      '4': () => void werte(4),
+      z: () => void nimmZurueck(),
+      Escape: beenden,
+    },
+    !pdfOffen && !bearbeiten,
+  )
+
+  const kopf = (
+    <header className="lernkopf">
+      <button className="knopf still" onClick={beenden}>
+        Beenden
+      </button>
+      <span className="zaehler">
+        <b>{liste.faellig.length}</b> fällig · <b>{neu.length}</b> neu
+        {liste.gleich.length > 0 && (
+          <>
+            {' '}
+            · <b>{liste.gleich.length}</b> gleich wieder
+          </>
+        )}
+      </span>
+      <button className="knopf still" onClick={nimmZurueck} disabled={verlauf.length === 0}>
+        Rückgängig
+      </button>
+    </header>
+  )
+
+  if (!karte) {
+    const weitere = liste.neu.length - neu.length
+    return (
+      <div className="lernen" style={modulFarbe(modul)}>
+        {kopf}
+        <Leer titel={verlauf.length > 0 ? 'Geschafft' : 'Gerade nichts zu lernen'}>
+          {verlauf.length > 0 && <p>{verlauf.length === 1 ? '1 Karte bewertet.' : `${verlauf.length} Karten bewertet.`}</p>}
+          <div className="knoepfe">
+            {weitere > 0 && (
+              <button className="knopf haupt" onClick={() => setExtra((n) => Math.max(n, l.stand.neuePro(jetzt) - l.einstellung('neuProTag', NEU_PRO_TAG)) + 10)}>
+                {Math.min(10, weitere)} weitere neue Karten
+              </button>
+            )}
+            <button className="knopf" onClick={beenden}>
+              Zurück
+            </button>
+          </div>
+        </Leer>
+      </div>
+    )
+  }
+
+  const modulId = modulVon(karte.id)
+  const f = l.stand.fassung(karte)
+  const plan = l.stand.karten.get(karte.id) ?? createEmptyCard(jetzt)
+
+  return (
+    <div className="lernen" style={modulFarbe(modulId)}>
+      {kopf}
+      <main className="karte" key={karte.id} onClick={() => !offen && setOffen(true)}>
+        <p className="thema">{modulId && l.inhalte.themaTitel(modulId, karte.thema)}</p>
+        <div className="vorne">
+          <Text>{f.vorne}</Text>
+        </div>
+        {offen && (
+          <div className="hinten">
+            <Text>{f.hinten}</Text>
+            <div className="fuss">
+              <Quellen eintrag={karte} />
+              <button className="knopf still" onClick={() => setBearbeiten(true)}>
+                Bearbeiten
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+      <footer className="noten">
+        {offen ? (
+          NOTEN.map(([note, titel, art]) => (
+            <button key={note} className={`note ${art}`} disabled={speichert} onClick={() => void werte(note)}>
+              {titel}
+              <small>{abstandText(bewerte(plan, new Date(), note, modulId && l.stand.klausurZeit(modulId)), new Date())}</small>
+            </button>
+          ))
+        ) : (
+          <button className="knopf farbig umdrehen" onClick={() => setOffen(true)}>
+            Umdrehen
+          </button>
+        )}
+      </footer>
+      {bearbeiten && <Bearbeiten eintrag={karte} fertig={() => setBearbeiten(false)} />}
+    </div>
+  )
+}

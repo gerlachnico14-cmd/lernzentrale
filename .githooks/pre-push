@@ -1,0 +1,43 @@
+#!/bin/sh
+# Schutz für das öffentliche Repository: Es darf nur Programmcode hochgeladen werden.
+# Prüft alle Commits, die hochgeladen werden sollen, nicht nur den letzten Stand.
+
+null=0000000000000000000000000000000000000000
+fehler=0
+
+while read -r lokal_ref lokal_sha fern_ref fern_sha; do
+  [ "$lokal_sha" = "$null" ] && continue
+  if [ "$fern_sha" = "$null" ]; then
+    bereich="$lokal_sha"
+  else
+    bereich="$fern_sha..$lokal_sha"
+  fi
+
+  dateien=$(git -c core.quotepath=off log --name-only --pretty=format: "$bereich" | sed '/^$/d' | sort -u)
+
+  fremd=$(printf '%s\n' "$dateien" | sed '/^$/d' | grep -vE '^(app/|\.github/|\.githooks/|\.gitignore$|\.gitattributes$|README\.md$)')
+  if [ -n "$fremd" ]; then
+    echo "ABGEBROCHEN: Diese Dateien gehören nicht ins öffentliche Repository:" >&2
+    printf '%s\n' "$fremd" | head -20 >&2
+    fehler=1
+  fi
+
+  unterlagen=$(printf '%s\n' "$dateien" | grep -iE '\.(pdf|zip|jsonl|docx|pptx|xlsx)$|(^|/)\.env')
+  if [ -n "$unterlagen" ]; then
+    echo "ABGEBROCHEN: Unterlagen, Lernstand oder Geheimnisse gefunden:" >&2
+    printf '%s\n' "$unterlagen" | head -20 >&2
+    fehler=1
+  fi
+
+  if git log -p "$bereich" | grep -qE 'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}'; then
+    echo "ABGEBROCHEN: Ein GitHub-Zugangsschlüssel steht in den Änderungen." >&2
+    fehler=1
+  fi
+
+  if git log --format='%ae%n%ce' "$bereich" | grep -vE '@users\.noreply\.github\.com$|^noreply@github\.com$' | grep -q .; then
+    echo "ABGEBROCHEN: Ein Commit enthält eine private E-Mail-Adresse." >&2
+    fehler=1
+  fi
+done
+
+exit $fehler
