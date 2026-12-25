@@ -1,9 +1,10 @@
-// Prüft alle Lerninhalte vor dem Hochladen: Format, eindeutige und unveränderte IDs, Quellen, Formeln.
+// Prüft alle Lerninhalte vor dem Hochladen: Format, eindeutige und unveränderte IDs, Quellen, Formeln, Graphen.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import katex from 'katex'
+import { leseGraph } from '../src/daten/graph.ts'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
 const MODULE = ['rewe', 'fp', 'algo', 'netze', 'wima', 'wi']
@@ -63,7 +64,7 @@ for (const modul of MODULE) {
           : e.typ === 'mc'
             ? [e.frage, e.erklaerung, ...e.antworten.flatMap((a) => [a.text, a.warum ?? '–'])]
             : e.typ === 'offen'
-              ? [e.frage, e.loesung]
+              ? [e.frage, e.loesung, ...(e.erklaerung === undefined ? [] : [e.erklaerung])]
               : (melde(w, `Typ ${e.typ} unbekannt`), [])
       if (texte.some((t) => typeof t !== 'string' || !t.trim())) melde(w, 'leerer Text')
       if (e.typ === 'mc') {
@@ -72,14 +73,21 @@ for (const modul of MODULE) {
         if (new Set(e.antworten.map((a) => a.text)).size !== e.antworten.length) melde(w, 'gleiche Antworten')
       }
       if (e.typ !== 'karte' && !e.loesungVon && e.typ === 'offen') melde(w, 'offene Frage ohne loesungVon')
-      for (const t of texte) pruefeFormeln(w, t ?? '')
+      for (const t of texte) pruefeText(w, t ?? '')
       zaehler[wo] ??= { karte: 0, mc: 0, offen: 0 }
       zaehler[wo][e.typ]++
     }
   }
 }
 
-function pruefeFormeln(w, text) {
+function pruefeText(w, text) {
+  for (const [, graph] of text.matchAll(/^```graph\n([\s\S]*?)^```/gm)) {
+    try {
+      leseGraph(graph)
+    } catch (f) {
+      melde(w, f.message)
+    }
+  }
   const ohneCode = text.replace(/```[\s\S]*?```|`[^`]*`/g, '')
   if ((ohneCode.match(/(?<!\\)\$/g) ?? []).length % 2) melde(w, 'ungerade Zahl von $')
   for (const [, a, b] of ohneCode.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g)) {

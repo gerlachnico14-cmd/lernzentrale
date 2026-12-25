@@ -658,8 +658,8 @@ kbd {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 12px 28px;
 }
-/* Tabellen und Code brauchen die ganze Breite. */
-.zweispaltig:has(> :first-child :is(table, pre)) {
+/* Tabellen, Code und Graphen brauchen die ganze Breite. */
+.zweispaltig:has(> :first-child :is(table, pre, .graph)) {
   grid-template-columns: minmax(0, 1fr);
 }
 .zweispaltig > :first-child {
@@ -908,6 +908,48 @@ input[type='checkbox'] {
 .text pre code {
   padding: 0;
   background: none;
+}
+.graph {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+  color: var(--tinte);
+}
+.graph .kante path {
+  fill: none;
+  stroke: var(--leise);
+  stroke-width: 1.8;
+}
+.graph marker path {
+  fill: var(--leise);
+}
+.graph .kante.betont path {
+  stroke: var(--gut);
+  stroke-width: 4;
+}
+.graph .knoten circle {
+  fill: var(--grund);
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.graph .knoten.betont circle {
+  fill: var(--gut-zart);
+  stroke: var(--gut);
+  stroke-width: 3;
+}
+.graph text {
+  fill: currentColor;
+  font-size: 15px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.graph .gewicht {
+  paint-order: stroke;
+  stroke: var(--flaeche);
+  stroke-width: 7;
+  stroke-linejoin: round;
 }
 .text .katex-display {
   overflow-x: auto;
