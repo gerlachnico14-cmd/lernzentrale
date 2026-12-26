@@ -321,6 +321,90 @@ button:disabled {
 .datum {
   color: var(--leise);
 }
+.uebungsplan {
+  width: 100%;
+}
+.uebungsplan h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.uebungsplan h2 button {
+  min-height: 48px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--leise);
+  text-decoration: underline;
+}
+.uebungsplan li strong {
+  color: var(--farbe);
+}
+.uebungsplan .fertig .titel {
+  opacity: 0.6;
+}
+.erledigt {
+  color: var(--gut);
+  font-weight: 600;
+}
+
+/* Lernplan */
+.plan > header {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+.plan > section {
+  margin-top: 36px;
+}
+.plan > section > h2 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rand);
+}
+.ausblick li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rand);
+}
+.ausblick .punkt {
+  margin-top: 8px;
+}
+.ausblick strong,
+.ausblick small,
+.ausblick .satz {
+  display: block;
+}
+.plantag {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rand);
+}
+.plantag > div:first-child {
+  grid-column: 1 / 3;
+}
+.plantag time strong,
+.plantag time small {
+  display: block;
+}
+.plantag .farbig,
+.pruefung {
+  color: var(--farbe);
+}
+.pruefung {
+  width: fit-content;
+  margin-bottom: 4px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--farbe-zart);
+  font-weight: 700;
+}
+.dauer {
+  font-variant-numeric: tabular-nums;
+}
 .klausuren h2 {
   margin-bottom: 8px;
 }
@@ -1271,6 +1355,13 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 520px) {
+  .plantag {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .plantag > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
   .themenpunkte li {
     grid-template-columns: minmax(0, 1fr) auto;
   }

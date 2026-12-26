@@ -1,6 +1,6 @@
 import type { Klausuren } from './lernstand'
 import type { InhaltsDatei } from './speicher'
-import { istModul, type Datei, type Eintrag, type Karte, type ModulDatei, type ModulId, type Thema, type ThemenDatei, type ThemenListe, type Video } from './typen'
+import { istModul, modulVon, type Datei, type Eintrag, type Karte, type ModulDatei, type ModulId, type Thema, type ThemenDatei, type ThemenListe, type Video } from './typen'
 
 /** Alle Lerninhalte im Speicher, aufbereitet aus den Dateien des privaten Repositorys. */
 export class Inhalte {
@@ -42,6 +42,11 @@ export class Inhalte {
 
   themaTitel(modul: ModulId, thema: string): string {
     return this.themen.get(modul)?.find((t) => t.id === thema)?.titel ?? thema
+  }
+
+  /** Klausurgewicht des Themas, 1 bis 3 */
+  gewicht(e: { id: string; thema: string }): 1 | 2 | 3 {
+    return this.themen.get(modulVon(e.id)!)?.find((t) => t.id === e.thema)?.gewicht ?? 2
   }
 
   /** Nur https-Links: Inhaltsdateien sollen keine anderen Adressen öffnen können. */

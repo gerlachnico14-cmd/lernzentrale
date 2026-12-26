@@ -9,7 +9,7 @@ import { Text } from '../teile/Text'
 const RUNDE = 10
 type Frage = McFrage | OffeneFrage
 
-export function Quiz({ modul, thema }: { modul?: ModulId; thema?: string }) {
+export function Quiz({ modul, thema, anzahl = RUNDE }: { modul?: ModulId; thema?: string; anzahl?: number }) {
   const l = useLager()
   const [runde, setRunde] = useState(0)
   const [stelle, setStelle] = useState(0)
@@ -32,7 +32,7 @@ export function Quiz({ modul, thema }: { modul?: ModulId; thema?: string }) {
     return [...fragen]
       .map((f) => ({ id: f.id, rang: rang(f) }))
       .sort((a, b) => (a.rang < b.rang ? -1 : a.rang > b.rang ? 1 : 0))
-      .slice(0, RUNDE)
+      .slice(0, runde === 0 ? Math.min(anzahl, RUNDE) : RUNDE)
       .map((f) => f.id)
   }, [runde, modul, thema, fragen.length > 0])
 

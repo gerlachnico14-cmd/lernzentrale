@@ -118,6 +118,31 @@ export function Rueckfrage(p: { titel: string; ja: string; nein: string; tue: ()
   )
 }
 
+/** Zahl, die als Einstellung auf allen Geräten gilt. Gespeichert wird beim Verlassen des Feldes. */
+export function Zahlfeld({ titel, name, vorgabe, von, bis }: { titel: string; name: string; vorgabe: number; von: number; bis: number }) {
+  const l = useLager()
+  const aktuell = l.einstellung(name, vorgabe)
+  return (
+    <label className="feld schmal">
+      <span>{titel}</span>
+      <input
+        key={aktuell}
+        type="number"
+        inputMode="numeric"
+        min={von}
+        max={bis}
+        defaultValue={aktuell}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        onBlur={(e) => {
+          const wert = Math.round(Number(e.target.value))
+          if (e.target.value === '' || wert < von || wert > bis) e.target.value = String(aktuell)
+          else if (wert !== aktuell) void l.melde({ art: 'einstellung', name, wert })
+        }}
+      />
+    </label>
+  )
+}
+
 export function Leer({ titel, children }: { titel: string; children?: ReactNode }) {
   return (
     <div className="leer">

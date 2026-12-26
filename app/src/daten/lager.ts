@@ -3,12 +3,14 @@ import { gleicheAb } from './abgleich'
 import { exportiere, importiere } from './backup'
 import { Github, GithubFehler, type FehlerArt } from './github'
 import { Inhalte } from './inhalte'
-import { Lernstand } from './lernstand'
+import { LERNZEIT, lernplan, type Plan } from './lernplan'
+import { Lernstand, tagesbeginn } from './lernstand'
 import { Speicher, type Zugang } from './speicher'
 import type { Ereignis, EreignisInhalt } from './typen'
 
 const TAKT = 2 * 60_000
 const SOFORT_AB = 20
+export const NEU_PRO_TAG = 50
 
 export interface AbgleichInfo {
   laeuft: boolean
@@ -39,6 +41,7 @@ export class Lager {
   private version = 0
   private hoerer = new Set<() => void>()
   private letzterVersuch = 0
+  private planStand?: { schluessel: string; inhalte: Inhalte; plan: Plan }
 
   abonniere = (f: () => void) => {
     this.hoerer.add(f)
@@ -225,6 +228,22 @@ export class Lager {
 
   einstellung<T extends string | number | boolean>(name: string, vorgabe: T): T {
     return (this.stand.einstellungen.get(name) as T | undefined) ?? vorgabe
+  }
+
+  /** Lernplan aus dem Stand von heute Morgen. Er wird nur neu berechnet, wenn sich daran etwas ändert. */
+  plan(jetzt = new Date()): Plan {
+    const mitternacht = new Date(tagesbeginn(jetzt)).toISOString()
+    const frueher = this.ereignisse.filter((e) => e.zeit < mitternacht)
+    const heute = this.ereignisse.filter((e) => e.zeit >= mitternacht && ['status', 'termin', 'einstellung'].includes(e.art)).length
+    const schluessel = [mitternacht, frueher.length, heute].join()
+    if (this.planStand?.schluessel !== schluessel || this.planStand.inhalte !== this.inhalte) {
+      const plan = lernplan(this.inhalte, new Lernstand(frueher, this.stand.klausuren), this.stand, jetzt, {
+        minuten: this.einstellung('lernzeit', LERNZEIT),
+        neuProTag: this.einstellung('neuProTag', NEU_PRO_TAG),
+      })
+      this.planStand = { schluessel, inhalte: this.inhalte, plan }
+    }
+    return this.planStand.plan
   }
 }
 

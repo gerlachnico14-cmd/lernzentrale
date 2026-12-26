@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { lager, useLager } from '../daten/lager'
+import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
+import { LERNZEIT } from '../daten/lernplan'
 import { MODULE, type Klausur, type ModulId } from '../daten/typen'
-import { modulFarbe, vorZeit } from '../teile/Kleinteile'
-import { NEU_PRO_TAG } from './Start'
+import { modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
 
 export function Einstellungen() {
   return (
@@ -138,23 +138,8 @@ function Lernen() {
   return (
     <section>
       <h2>Lernen und Aussehen</h2>
-      <label className="feld schmal">
-        <span>Neue Karten pro Tag</span>
-        <input
-          key={l.einstellung('neuProTag', NEU_PRO_TAG)}
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={500}
-          defaultValue={l.einstellung('neuProTag', NEU_PRO_TAG)}
-          onBlur={(e) => {
-            const wert = Math.round(Number(e.target.value))
-            if (e.target.value !== '' && wert >= 0 && wert <= 500 && wert !== l.einstellung('neuProTag', NEU_PRO_TAG)) {
-              void l.melde({ art: 'einstellung', name: 'neuProTag', wert })
-            }
-          }}
-        />
-      </label>
+      <Zahlfeld titel="Neue Karten pro Tag, höchstens" name="neuProTag" vorgabe={NEU_PRO_TAG} von={0} bis={500} />
+      <Zahlfeld titel="Lernzeit pro Tag in Minuten" name="lernzeit" vorgabe={LERNZEIT} von={15} bis={900} />
       <fieldset className="auswahl">
         <legend>Design</legend>
         {[

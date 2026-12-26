@@ -8,6 +8,7 @@ import { Einstellungen } from './seiten/Einstellungen'
 import { Klausur } from './seiten/Klausur'
 import { Lernen } from './seiten/Lernen'
 import { Modul } from './seiten/Modul'
+import { Plan } from './seiten/Plan'
 import { Quiz } from './seiten/Quiz'
 import { Start } from './seiten/Start'
 import { Vorschau } from './seiten/Vorschau'
@@ -62,7 +63,7 @@ export function App({ update }: { update?: () => void }) {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}
-        {pfad[0] === 'lernen' ? <Lernen key={suche.get('modul') ?? ''} modul={modul} thema={thema} /> : <Quiz modul={modul} thema={thema} />}
+        {pfad[0] === 'lernen' ? <Lernen key={suche.get('modul') ?? ''} modul={modul} thema={thema} /> : <Quiz modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
       </>
     )
   } else {
@@ -73,6 +74,8 @@ export function App({ update }: { update?: () => void }) {
           {meldungen}
           {pfad[0] === 'modul' && istModul(pfad[1]) ? (
             <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
+          ) : pfad[0] === 'plan' ? (
+            <Plan />
           ) : pfad[0] === 'vorschau' ? (
             <Vorschau modul={modul} />
           ) : pfad[0] === 'einstellungen' ? (
@@ -115,6 +118,9 @@ function Leiste({ aktiv }: { aktiv: string[] }) {
     <nav className="leiste" aria-label="Hauptmenü">
       <button aria-current={aktiv.length === 0} onClick={() => gehe('/')}>
         Start
+      </button>
+      <button aria-current={aktiv[0] === 'plan'} onClick={() => gehe('/plan')}>
+        Lernplan
       </button>
       <div className="module">
         {module.map((m) => (

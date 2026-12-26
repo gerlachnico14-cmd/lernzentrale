@@ -1,13 +1,13 @@
 import { createEmptyCard } from 'ts-fsrs'
 import { useEffect, useState } from 'react'
-import { lager, useLager } from '../daten/lager'
+import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
+import { geplanteKarten } from '../daten/lernplan'
 import { abstandText, bewerte, lernliste } from '../daten/lernstand'
 import { modulVon, type ModulId, type Note } from '../daten/typen'
 import { useOrt, zurueck } from '../ort'
 import { Bearbeiten } from '../teile/Bearbeiten'
 import { Leer, modulFarbe, Quellen, useTasten } from '../teile/Kleinteile'
 import { Text } from '../teile/Text'
-import { NEU_PRO_TAG } from './Start'
 
 const NOTEN: [Note, string, string][] = [
   [1, 'Nochmal', 'nochmal'],
@@ -25,15 +25,23 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
   const [offen, setOffen] = useState(false)
   const [bearbeiten, setBearbeiten] = useState(false)
   const [speichert, setSpeichert] = useState(false)
-  const [extra, setExtra] = useState(0)
+  /** Wer weitere neue Karten will, erhöht damit die Zahl für heute. */
+  const [ziel, setZiel] = useState(0)
   const [verlauf, setVerlauf] = useState<{ ereignis: string; karte: string }[]>([])
 
+  // Wichtige Themen zuerst, sonst in der Reihenfolge der Unterlagen.
   const karten = l.inhalte
     .karten()
     .filter((k) => (!modul || modulVon(k.id) === modul) && (!thema || k.thema === thema))
+    .sort((a, b) => l.inhalte.gewicht(b) - l.inhalte.gewicht(a))
   const liste = lernliste(karten, l.stand, jetzt)
-  const neuFrei = Math.max(0, l.einstellung('neuProTag', NEU_PRO_TAG) + extra - l.stand.neuePro(jetzt))
-  const neu = liste.neu.slice(0, neuFrei)
+  const heuteNeu = l.stand.neuePro(jetzt)
+  // Ohne Modulauswahl kommen die neuen Karten aus dem Lernplan, danach auf Wunsch weitere.
+  const lernplan = lager.plan(jetzt)
+  const geplant = !modul && !thema && lernplan.tage.length > 0 ? geplanteKarten(lernplan, liste.neu) : undefined
+  const alleNeuen = geplant ? [...new Set([...geplant, ...liste.neu])] : liste.neu
+  const neuFrei = Math.max(0, geplant ? geplant.length : l.einstellung('neuProTag', NEU_PRO_TAG) - heuteNeu, ziel - heuteNeu)
+  const neu = alleNeuen.slice(0, neuFrei)
   const reihe = [...liste.faellig, ...neu, ...liste.gleich]
 
   // Die gezeigte Karte bleibt stehen, auch wenn der Abgleich inzwischen Neues bringt.
@@ -128,7 +136,7 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
           {verlauf.length > 0 && <p>{verlauf.length === 1 ? '1 Karte bewertet.' : `${verlauf.length} Karten bewertet.`}</p>}
           <div className="knoepfe">
             {weitere > 0 && (
-              <button className="knopf haupt" onClick={() => setExtra((n) => Math.max(n, l.stand.neuePro(jetzt) - l.einstellung('neuProTag', NEU_PRO_TAG)) + 10)}>
+              <button className="knopf haupt" onClick={() => setZiel(heuteNeu + 10)}>
                 {Math.min(10, weitere)} weitere neue Karten
               </button>
             )}

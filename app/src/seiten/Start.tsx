@@ -1,16 +1,19 @@
-import { useLager } from '../daten/lager'
+import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
+import { blockStand, geplanteKarten, heuteErledigt } from '../daten/lernplan'
 import { lernliste } from '../daten/lernstand'
-import { MODULE } from '../daten/typen'
+import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
 import { modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
-
-export const NEU_PRO_TAG = 50
 
 export function Start() {
   const l = useLager()
   const jetzt = new Date()
   const liste = lernliste(l.inhalte.karten(), l.stand, jetzt)
-  const neu = Math.min(liste.neu.length, Math.max(0, l.einstellung('neuProTag', NEU_PRO_TAG) - l.stand.neuePro(jetzt)))
+  const plan = lager.plan(jetzt)
+  const neu =
+    plan.tage.length > 0
+      ? geplanteKarten(plan, liste.neu).length
+      : Math.min(liste.neu.length, Math.max(0, l.einstellung('neuProTag', NEU_PRO_TAG) - l.stand.neuePro(jetzt)))
   const entwuerfe = l.inhalte.eintraege.filter((e) => l.stand.statusVon(e.id) === 'entwurf').length
 
   const klausuren = MODULE.flatMap((m) => {
@@ -41,8 +44,8 @@ export function Start() {
                 ? 'Sobald welche im privaten Repository liegen, erscheinen sie hier.'
                 : 'Verbinde die App zuerst mit deinem privaten Repository.'
               : liste.neu.length > 0
-                ? `Die ${l.einstellung('neuProTag', NEU_PRO_TAG)} neuen Karten für heute sind geschafft. Im Modul kannst du weitere vorziehen.`
-                : 'Für heute ist nichts mehr fällig.'}
+                ? 'Die Karten für heute sind geschafft. Im Modul kannst du weitere vorziehen.'
+                : 'Für heute sind keine Karten mehr fällig.'}
           </p>
         )}
         {!l.zugang && (
@@ -55,6 +58,7 @@ export function Start() {
             {entwuerfe === 1 ? '1 Entwurf ansehen' : `${entwuerfe} Entwürfe ansehen`}
           </button>
         )}
+        <Uebungsplan titel="Heute üben" />
       </section>
 
       {kommend.length > 0 && (
@@ -78,6 +82,75 @@ export function Start() {
           </ol>
         </section>
       )}
+    </div>
+  )
+}
+
+/** Die Übungen von heute aus dem Lernplan, mit dem, was schon erledigt ist. */
+export function Uebungsplan({ titel }: { titel?: string }) {
+  const l = useLager()
+  const jetzt = new Date()
+  const heute = lager.plan(jetzt).tage[0]
+  if (!heute || (heute.bloecke.length === 0 && !heute.probeklausur)) return null
+  const name = (id: ModulId) => MODULE.find((m) => m.id === id)!.name
+  const probe = heute.probeklausur
+  const probeFertig = probe && (l.stand.klausurErgebnisse.get(probe.id) ?? []).some((e) => heuteErledigt(e.zeit, jetzt))
+
+  return (
+    <div className="uebungsplan">
+      {titel && (
+        <h2>
+          {titel} <button onClick={() => gehe('/plan')}>Ganzer Lernplan</button>
+        </h2>
+      )}
+      <ul className="themen">
+        {probe && (
+          <li style={modulFarbe(probe.modul)} className={probeFertig ? 'fertig' : undefined}>
+            <span className="titel">
+              <strong>{probe.titel}</strong>
+              <small>
+                {name(probe.modul)} · Probeklausur, mit Auswertung ca. {probe.minuten} Min.
+              </small>
+            </span>
+            {probeFertig ? (
+              <span className="erledigt">Erledigt</span>
+            ) : (
+              <button className="knopf farbig" onClick={() => gehe(`/klausur/${probe.id}`)}>
+                Öffnen
+              </button>
+            )}
+          </li>
+        )}
+        {heute.bloecke.map((b) => {
+          const { fragen, aufgaben } = blockStand(b, l.stand, jetzt)
+          const ziel = `modul=${b.modul}&thema=${encodeURIComponent(b.thema)}`
+          const offeneFragen = fragen.gesamt - fragen.fertig
+          const naechste = b.aufgaben.find((id) => !heuteErledigt(l.stand.aufgaben.get(id)?.zeit, jetzt))
+          const offeneAufgaben = aufgaben.gesamt - aufgaben.fertig
+          const fertig = offeneFragen === 0 && offeneAufgaben === 0
+          return (
+            <li key={`${b.modul}-${b.thema}`} style={modulFarbe(b.modul)} className={fertig ? 'fertig' : undefined}>
+              <span className="titel">
+                <strong>{l.inhalte.themaTitel(b.modul, b.thema)}</strong>
+                <small>
+                  {name(b.modul)} · ca. {Math.round(b.minuten)} Min.
+                </small>
+              </span>
+              {offeneFragen > 0 && (
+                <button className="knopf" onClick={() => gehe(`/quiz?${ziel}&anzahl=${offeneFragen}`)}>
+                  {offeneFragen === 1 ? '1 Frage' : `${offeneFragen} Fragen`}
+                </button>
+              )}
+              {naechste && (
+                <button className="knopf" onClick={() => gehe(`/aufgaben?${ziel}&id=${naechste}`)}>
+                  {offeneAufgaben === 1 ? '1 Aufgabe' : `${offeneAufgaben} Aufgaben`}
+                </button>
+              )}
+              {fertig && <span className="erledigt">Erledigt</span>}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
