@@ -421,6 +421,7 @@ button:disabled {
   display: grid;
   gap: 16px;
   justify-items: center;
+  align-content: start;
 }
 .leer h2 {
   font-size: 1.5rem;
