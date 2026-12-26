@@ -6,7 +6,7 @@ import { Inhalte } from './inhalte'
 import { LERNZEIT, lernplan, type Plan } from './lernplan'
 import { Lernstand, tagesbeginn } from './lernstand'
 import { Speicher, type Zugang } from './speicher'
-import { statistik, type Statistik } from './statistik'
+import { statistik, themaSchluessel, type Statistik } from './statistik'
 import { endeVon, gelernt, type Timerlauf } from './timer'
 import type { Ereignis, EreignisInhalt } from './typen'
 
@@ -264,6 +264,15 @@ export class Lager {
     return (this.stand.einstellungen.get(name) as T | undefined) ?? vorgabe
   }
 
+  /** Tage mit eigener Lernzeit, eingetragen im Lernplan. Negativ heißt: wieder wie immer. */
+  ausnahmen(): Map<string, number> {
+    const aus = new Map<string, number>()
+    for (const [name, wert] of this.stand.einstellungen) {
+      if (name.startsWith('lernzeit:') && typeof wert === 'number' && wert >= 0) aus.set(name.slice(9), wert)
+    }
+    return aus
+  }
+
   statistik(jetzt = new Date()): Statistik {
     return statistik(this.inhalte, this.ereignisse, this.stand, jetzt)
   }
@@ -275,9 +284,14 @@ export class Lager {
     const heute = this.ereignisse.filter((e) => e.zeit >= mitternacht && ['status', 'termin', 'einstellung'].includes(e.art)).length
     const schluessel = [mitternacht, frueher.length, heute].join()
     if (this.planStand?.schluessel !== schluessel || this.planStand.inhalte !== this.inhalte) {
-      const plan = lernplan(this.inhalte, new Lernstand(frueher, this.stand.klausuren), this.stand, jetzt, {
-        minuten: this.einstellung('lernzeit', LERNZEIT),
+      const morgen = new Lernstand(frueher, this.stand.klausuren)
+      const minuten = this.einstellung('lernzeit', LERNZEIT)
+      const plan = lernplan(this.inhalte, morgen, this.stand, jetzt, {
+        minuten,
+        wochenende: this.einstellung('lernzeitWochenende', minuten),
+        ausnahmen: this.ausnahmen(),
         neuProTag: this.einstellung('neuProTag', NEU_PRO_TAG),
+        schwach: new Set(statistik(this.inhalte, frueher, morgen, jetzt).schwach.map(themaSchluessel)),
       })
       this.planStand = { schluessel, inhalte: this.inhalte, plan }
     }

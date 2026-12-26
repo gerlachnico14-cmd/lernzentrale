@@ -142,6 +142,7 @@ function Lernen() {
       <h2>Lernen und Aussehen</h2>
       <Zahlfeld titel="Neue Karten pro Tag, höchstens" name="neuProTag" vorgabe={NEU_PRO_TAG} von={0} bis={500} />
       <Zahlfeld titel="Lernzeit pro Tag in Minuten" name="lernzeit" vorgabe={LERNZEIT} von={15} bis={900} />
+      <Zahlfeld titel="Am Samstag und Sonntag" name="lernzeitWochenende" vorgabe={l.einstellung('lernzeit', LERNZEIT)} von={0} bis={900} />
       <fieldset className="auswahl">
         <legend>Design</legend>
         {[

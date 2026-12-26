@@ -20,6 +20,20 @@ const TAG = 86_400_000
 
 export const LERNZEIT = 150
 
+export interface Vorgaben {
+  /** Lernzeit am Tag */
+  minuten?: number
+  /** Lernzeit am Samstag und Sonntag, sonst wie unter der Woche */
+  wochenende?: number
+  /** Abweichende Lernzeit einzelner Tage, Schlüssel „2026-12-31“, 0 heißt frei */
+  ausnahmen?: ReadonlyMap<string, number>
+  neuProTag?: number
+  /** Themen, bei denen zuletzt zu wenig stimmte, als „modul/thema“ */
+  schwach?: ReadonlySet<string>
+}
+
+export const tagName = (d: Date): string => d.toLocaleDateString('sv-SE')
+
 type Uebung = McFrage | OffeneFrage | Aufgabe
 
 export interface Block {
@@ -28,6 +42,8 @@ export interface Block {
   fragen: string[]
   aufgaben: string[]
   minuten: number
+  /** Zuletzt stimmte bei diesem Thema zu wenig */
+  schwach: boolean
 }
 
 export interface Plantag {
@@ -42,6 +58,8 @@ export interface Plantag {
   probeklausur?: { modul: ModulId; id: string; titel: string; minuten: number }
   bloecke: Block[]
   minuten: number
+  /** Lernzeit, die für diesen Tag vorgesehen ist */
+  zeit: number
 }
 
 /** Was bis zur Klausur nicht mehr in den Plan passt */
@@ -67,6 +85,7 @@ export interface Plan {
 interface ThemaRest {
   id: string
   gewicht: 1 | 2 | 3
+  schwach: boolean
   /** noch nicht gelesenes Lernskript */
   skript?: Skript
   karten: Karte[]
@@ -110,16 +129,19 @@ export function lernplan(
   morgen: Lernstand,
   stand: Lernstand,
   jetzt: Date,
-  { minuten = LERNZEIT, neuProTag = 50 }: { minuten?: number; neuProTag?: number } = {},
+  { minuten = LERNZEIT, wochenende = minuten, ausnahmen = new Map(), neuProTag = 50, schwach = new Set() }: Vorgaben = {},
 ): Plan {
   const heute = tagesbeginn(jetzt)
-  const module = sammle(inhalte, morgen, stand, heute)
+  const module = sammle(inhalte, morgen, stand, heute, schwach)
   if (module.length === 0) return { tage: [], ausblick: [] }
 
   const letzter = Math.max(...module.map((m) => m.klausurTag))
-  const probe = legeProbeklausuren(module)
-  const faellig = zaehleFaellige(inhalte, morgen, stand, module, jetzt, letzter)
   const kalender = new Date(heute)
+  const datum = (d: number) => new Date(kalender.getFullYear(), kalender.getMonth(), kalender.getDate() + d)
+  const ausnahme = (d: number) => ausnahmen.get(tagName(datum(d)))
+  const ueblich = (d: number) => ([0, 6].includes(datum(d).getDay()) ? wochenende : minuten)
+  const probe = legeProbeklausuren(module, (d, dauer) => (ausnahme(d) ?? (ueblich(d) === 0 ? 0 : Infinity)) >= dauer)
+  const faellig = zaehleFaellige(inhalte, morgen, stand, module, jetzt, letzter)
   const tage: Plantag[] = []
   const uebungszeit: number[] = []
 
@@ -128,8 +150,13 @@ export function lernplan(
     const klausuren = module.filter((m) => m.klausurTag === d).map((m) => m.id)
     const aktiv = module.filter((m) => m.klausurTag > d)
     // Am Klausurtag bleibt nur die halbe Zeit, und zwar für die nächsten Klausuren.
-    const zeit = klausuren.length > 0 ? minuten / 2 : minuten
-    const wiederholungen = faellig[d] + summe(aktiv.flatMap((m) => WIEDER_NACH.map((n) => m.eingefuehrt[d - n] ?? 0)))
+    const zeit = ausnahme(d) ?? (klausuren.length > 0 ? ueblich(d) / 2 : ueblich(d))
+    let wiederholungen = faellig[d] + summe(aktiv.flatMap((m) => WIEDER_NACH.map((n) => m.eingefuehrt[d - n] ?? 0)))
+    // An einem freien Tag bleibt alles liegen und kommt am nächsten dazu.
+    if (zeit === 0) {
+      if (d < letzter) faellig[d + 1] += wiederholungen
+      wiederholungen = 0
+    }
     const probeklausur = probe.get(d)
     let rest = zeit - wiederholungen * DAUER.wiederholung - (probeklausur?.minuten ?? 0)
     const neu = verteileKarten(aktiv, d, Math.floor(Math.max(0, Math.min(neuProTag, rest / DAUER.neu, zeit / 2))))
@@ -140,7 +167,7 @@ export function lernplan(
     rest -= summe(lesen.map((s) => s.minuten))
     uebungszeit.push(Math.max(0, rest))
     tage.push({
-      datum: new Date(kalender.getFullYear(), kalender.getMonth(), kalender.getDate() + d),
+      datum: datum(d),
       klausuren,
       wiederholungen,
       lesen,
@@ -148,6 +175,7 @@ export function lernplan(
       probeklausur,
       bloecke: [],
       minuten: zeit - rest,
+      zeit,
     })
   }
 
@@ -207,7 +235,7 @@ function verteileUebungszeit(module: ModulRest[], zeit: number[]): void {
 }
 
 /** Noch offene Arbeit je Modul mit kommender Klausur, wichtige Themen zuerst. */
-function sammle(inhalte: Inhalte, morgen: Lernstand, stand: Lernstand, heute: number): ModulRest[] {
+function sammle(inhalte: Inhalte, morgen: Lernstand, stand: Lernstand, heute: number, schwach: ReadonlySet<string>): ModulRest[] {
   const module: ModulRest[] = []
   for (const { id } of MODULE) {
     const klausur = stand.klausurZeit(id)
@@ -223,14 +251,14 @@ function sammle(inhalte: Inhalte, morgen: Lernstand, stand: Lernstand, heute: nu
       if (e.typ === 'skript' && morgen.gelesen.has(e.id)) continue
       let t = themen.get(e.thema)
       if (!t) {
-        themen.set(e.thema, (t = { id: e.thema, gewicht: inhalte.gewicht(e), karten: [], kartenAb: -1, kartenBis: -1, uebungen: [], gesamt: 0, erledigt: 0 }))
+        themen.set(e.thema, (t = { id: e.thema, gewicht: inhalte.gewicht(e), schwach: schwach.has(`${id}/${e.thema}`), karten: [], kartenAb: -1, kartenBis: -1, uebungen: [], gesamt: 0, erledigt: 0 }))
       }
       if (e.typ === 'skript') t.skript = e
       else if (e.typ === 'karte') {
         if (!morgen.karten.has(e.id)) t.karten.push(e)
       } else {
         t.gesamt += dauer(e)
-        if (uebungOffen(e, morgen)) t.uebungen.push(e)
+        if (uebungOffen(e, morgen, t.schwach)) t.uebungen.push(e)
         else t.erledigt += dauer(e)
       }
     }
@@ -264,27 +292,29 @@ function reihe(uebungen: Uebung[], morgen: Lernstand): Uebung[] {
   return sortiert
 }
 
-function uebungOffen(u: Uebung, stand: Lernstand): boolean {
-  if (u.typ === 'aufgabe') return (stand.aufgaben.get(u.id)?.ergebnis ?? 'nicht') === 'nicht'
+/** Bei einem schwachen Thema kommen auch Aufgaben wieder, die nur mit Tipps geklappt haben. */
+function uebungOffen(u: Uebung, stand: Lernstand, schwach: boolean): boolean {
+  if (u.typ === 'aufgabe') return ['nicht', schwach ? 'tipps' : 'nicht'].includes(stand.aufgaben.get(u.id)?.ergebnis ?? 'nicht')
   return !stand.quiz.get(u.id)?.zuletztRichtig
 }
 
 /**
  * Bis zu zwei Probeklausuren je Modul: eine etwa zwei Wochen vorher, eine kurz vor der Klausur.
- * Höchstens eine am Tag und keine an einem Klausurtag.
+ * Höchstens eine am Tag, keine an einem Klausurtag und keine an einem Tag, für den zu wenig Zeit eingetragen ist.
  */
-function legeProbeklausuren(module: ModulRest[]): Map<number, NonNullable<Plantag['probeklausur']>> {
+function legeProbeklausuren(module: ModulRest[], hatZeit: (tag: number, minuten: number) => boolean): Map<number, NonNullable<Plantag['probeklausur']>> {
   const belegt = new Set(module.map((m) => m.klausurTag))
   const plaetze = new Map<ModulRest, number[]>()
-  const suche = (von: number) => {
-    for (let d = von; d >= 0; d--) if (!belegt.has(d)) return d
+  const suche = (von: number, minuten: number) => {
+    for (let d = von; d >= 0; d--) if (!belegt.has(d) && hatZeit(d, minuten)) return d
     return undefined
   }
   for (const vorher of [2, 14]) {
     for (const m of module) {
       const bisher = plaetze.get(m) ?? []
       if (bisher.length >= m.probeklausuren.length) continue
-      const tag = suche(m.klausurTag - vorher) ?? (vorher === 2 && m.klausurTag >= 1 ? suche(m.klausurTag - 1) : undefined)
+      const dauer = Math.max(...m.probeklausuren.map((k) => k.minuten))
+      const tag = suche(m.klausurTag - vorher, dauer) ?? (vorher === 2 && m.klausurTag >= 1 ? suche(m.klausurTag - 1, dauer) : undefined)
       if (tag === undefined) continue
       belegt.add(tag)
       plaetze.set(m, [...bisher, tag])
@@ -355,7 +385,7 @@ function verteileKarten(module: ModulRest[], tag: number, platz: number): Planta
 function naechsterBlock(module: ModulRest[], tag: number, zeit: number, heutige: Block[]): Block | undefined {
   const schon = (t: ThemaRest, m: ModulRest) => heutige.some((b) => b.modul === m.id && b.thema === t.id)
   const themen = (m: ModulRest, vorKarten = false) =>
-    m.themen.filter((t) => t.uebungen.length > 0 && !schon(t, m) && (vorKarten || t.kartenAb <= tag))
+    m.themen.filter((t) => t.uebungen.length > 0 && !schon(t, m) && (vorKarten || t.schwach || t.kartenAb <= tag))
   const heuteDran = module.filter((m) => heutige.some((b) => b.modul === m.id))
   // Geübt wird erst, wenn die ersten Karten des Themas dran waren. Nur wenn sonst Zeit übrig bliebe, auch vorher.
   const voll = heuteDran.length >= MODULE_AM_TAG ? heuteDran : module
@@ -372,11 +402,12 @@ function naechsterBlock(module: ModulRest[], tag: number, zeit: number, heutige:
   const modul = offen.reduce((a, b) => (druck(b) > druck(a) ? b : a))
 
   // Lieber jedes wichtige Thema einmal anfassen als wenige vollständig, und möglichst erst nach den Karten.
-  const stand = (t: ThemaRest) => (t.erledigt + 10) / (WERT[t.gewicht] * t.gesamt) + (t.kartenBis > tag ? 0.3 : 0)
+  // Schwachstellen rücken vor, bis sie einige Male dran waren.
+  const stand = (t: ThemaRest) => (t.erledigt + 10) / (WERT[t.gewicht] * t.gesamt) + (t.kartenBis > tag ? 0.3 : 0) - (t.schwach ? 0.7 : 0)
   const thema = themen(modul, vorKarten).reduce((a, b) => (stand(b) < stand(a) ? b : a))
   // Reicht die Zeit nur für einen Teil der Übungen, bekommt jedes Thema nur diesen Teil.
   const ziel = Math.min(zeit, BLOCK, Math.max(KLEINSTER_BLOCK, thema.gesamt * modul.quote))
-  const block: Block = { modul: modul.id, thema: thema.id, fragen: [], aufgaben: [], minuten: 0 }
+  const block: Block = { modul: modul.id, thema: thema.id, fragen: [], aufgaben: [], minuten: 0, schwach: thema.schwach }
   while (thema.uebungen.length > 0) {
     const u = thema.uebungen[0]
     if (block.minuten > 0 && block.minuten + dauer(u) > ziel * 1.1) break

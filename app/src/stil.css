@@ -436,7 +436,26 @@ button:disabled {
   font-weight: 700;
 }
 .dauer {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
+}
+.dauer select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche);
+  color: var(--leise);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.nebeneinander {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
 }
 .klausuren h2 {
   margin-bottom: 8px;

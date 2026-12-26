@@ -157,7 +157,7 @@ export function Uebungsplan({ titel }: { titel?: string }) {
               <span className="titel">
                 <strong>{l.inhalte.themaTitel(b.modul, b.thema)}</strong>
                 <small>
-                  {name(b.modul)} · ca. {Math.round(b.minuten)} Min.
+                  {name(b.modul)} · ca. {Math.round(b.minuten)} Min.{b.schwach && ' · Schwachstelle'}
                 </small>
               </span>
               {offeneFragen > 0 && (

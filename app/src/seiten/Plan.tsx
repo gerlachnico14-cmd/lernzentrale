@@ -1,4 +1,4 @@
-import { LERNZEIT, type Ausblick, type Plantag } from '../daten/lernplan'
+import { LERNZEIT, tagName, type Ausblick, type Plantag } from '../daten/lernplan'
 import { lager, useLager } from '../daten/lager'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
@@ -30,7 +30,11 @@ export function Plan() {
           Der Plan entsteht jeden Morgen neu aus deinem Lernstand. Was du nicht schaffst, verteilt er auf die übrigen Tage. Die Minuten sind
           geschätzt.
         </p>
-        <Zahlfeld titel="Lernzeit pro Tag in Minuten" name="lernzeit" vorgabe={LERNZEIT} von={15} bis={900} />
+        <div className="nebeneinander">
+          <Zahlfeld titel="Lernzeit pro Tag in Minuten" name="lernzeit" vorgabe={LERNZEIT} von={15} bis={900} />
+          <Zahlfeld titel="Am Samstag und Sonntag" name="lernzeitWochenende" vorgabe={l.einstellung('lernzeit', LERNZEIT)} von={0} bis={900} />
+        </div>
+        <p className="gedaempft">Für einzelne Tage änderst du die Zeit rechts neben dem Tag, zum Beispiel auf „frei“.</p>
         {entwuerfe > 0 && (
           <p className="hinweis">
             {entwuerfe === 1 ? '1 Entwurf fehlt' : `${entwuerfe} Entwürfe fehlen`} im Plan, weil er nur Angenommenes zählt.{' '}
@@ -93,6 +97,32 @@ function Modulzeile({ a }: { a: Ausblick }) {
   )
 }
 
+const ZEITEN = [0, 30, 60, 90, 120, 150, 180, 240, 300, 360, 480]
+
+/** Geplante Minuten und die Auswahl, an diesem Tag mehr, weniger oder gar nicht zu lernen. */
+function Tageszeit({ tag }: { tag: Plantag }) {
+  const l = useLager()
+  const name = tagName(tag.datum)
+  const eigene = l.ausnahmen().get(name)
+  return (
+    <div className="dauer">
+      <small>{tag.minuten > 0 && `ca. ${tag.minuten} Min.`}</small>
+      <select
+        aria-label={`Lernzeit am ${tag.datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`}
+        value={eigene ?? -1}
+        onChange={(e) => void l.melde({ art: 'einstellung', name: `lernzeit:${name}`, wert: Number(e.target.value) })}
+      >
+        <option value={-1}>wie immer</option>
+        {ZEITEN.map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? 'frei' : `${n} Min.`}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
 function Tag({ tag, heute }: { tag: Plantag; heute?: boolean }) {
   const { inhalte } = useLager()
   const neu = tag.neu.reduce((n, x) => n + x.karten.length, 0)
@@ -113,6 +143,7 @@ function Tag({ tag, heute }: { tag: Plantag; heute?: boolean }) {
           </p>
         ))}
         {karten.length > 0 && <p>{karten.join(', ')}</p>}
+        {tag.zeit === 0 && <p className="gedaempft">Frei</p>}
         {heute ? (
           <Uebungsplan />
         ) : (
@@ -135,7 +166,7 @@ function Tag({ tag, heute }: { tag: Plantag; heute?: boolean }) {
           </>
         )}
       </div>
-      <small className="dauer">{tag.minuten > 0 && `ca. ${tag.minuten} Min.`}</small>
+      <Tageszeit tag={tag} />
     </div>
   )
 }

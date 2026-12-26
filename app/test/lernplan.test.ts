@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Inhalte } from '../src/daten/inhalte'
-import { blockStand, lernplan, type Plan } from '../src/daten/lernplan'
+import { blockStand, lernplan, tagName, type Plan } from '../src/daten/lernplan'
 import { Lernstand } from '../src/daten/lernstand'
 import type { Eintrag, Ereignis, EreignisInhalt } from '../src/daten/typen'
 
@@ -168,6 +168,37 @@ describe('Lernplan', () => {
     } finally {
       inhalte.eintraege.pop()
     }
+  })
+
+  it('lässt freie Tage frei und schiebt fällige Wiederholungen weiter', () => {
+    const gelernt = karten(plan, 0).slice(0, 5).map((eintrag) => ereignis(new Date(2026, 11, 27, 8), { art: 'karte', eintrag, note: 4 }))
+    const ohne = plane(gelernt)
+    const tag = ohne.tage.findIndex((t, i) => i > 0 && (t.probeklausur || t.wiederholungen > 0))
+    const datum = ohne.tage[tag].datum
+    const frei = plane(gelernt, JETZT, { ausnahmen: new Map([[tagName(datum), 0]]) })
+    expect(frei.tage[tag]).toMatchObject({ zeit: 0, minuten: 0, wiederholungen: 0, neu: [], bloecke: [], lesen: [] })
+    expect(frei.tage[tag].probeklausur).toBeUndefined()
+    expect(frei.tage[tag + 1].wiederholungen).toBeGreaterThanOrEqual(ohne.tage[tag].wiederholungen)
+    expect(frei.tage.filter((t) => t.probeklausur)).toHaveLength(ohne.tage.filter((t) => t.probeklausur).length)
+  })
+
+  it('kennt eine eigene Lernzeit für das Wochenende und einzelne Tage', () => {
+    const p = plane([], JETZT, { minuten: 60, wochenende: 200, ausnahmen: new Map([['2026-12-30', 120]]) })
+    // 28.12. ist ein Montag, 2. und 3.1. sind Samstag und Sonntag.
+    expect(p.tage.slice(0, 8).map((t) => t.zeit)).toEqual([60, 60, 120, 60, 60, 200, 200, 60])
+    expect(plane([], JETZT, { minuten: 60 }).tage[5].zeit).toBe(60)
+    for (const t of plane([], JETZT, { wochenende: 0 }).tage) if ([0, 6].includes(t.datum.getDay())) expect(t.minuten).toBe(0)
+  })
+
+  it('zieht Schwachstellen vor und wiederholt dort auch Aufgaben mit Tipps', () => {
+    const erster = (p: Plan, id: string) => p.tage.findIndex((t) => t.bloecke.some((b) => b.modul === 'rewe' && b.thema === id))
+    const mitTipps = ereignis(new Date(2026, 11, 27), { art: 'aufgabe', eintrag: 'rewe-selten-a-001', ergebnis: 'tipps' })
+    const ohne = plane([mitTipps])
+    const mit = plane([mitTipps], JETZT, { schwach: new Set(['rewe/selten']) })
+    expect(erster(mit, 'selten')).toBeLessThan(erster(ohne, 'selten'))
+    const aufgaben = (p: Plan) => p.tage.flatMap((t) => t.bloecke.flatMap((b) => b.aufgaben))
+    expect(aufgaben(ohne)).not.toContain('rewe-selten-a-001')
+    expect(aufgaben(mit)).toContain('rewe-selten-a-001')
   })
 
   it('ist leer ohne kommende Klausur', () => {
