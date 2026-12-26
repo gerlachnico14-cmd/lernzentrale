@@ -4,6 +4,7 @@ import { lager, useLager } from '../daten/lager'
 import { lernliste } from '../daten/lernstand'
 import { MODULE, type Aufgabe, type Datei, type Karte, type ModulId, type Probeklausur, type Video } from '../daten/typen'
 import { gehe, oeffnePdf } from '../ort'
+import { Ablage } from '../teile/Ablage'
 import { Leer, modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
 import { ERGEBNIS, zahl } from './Aufgaben'
 
@@ -59,7 +60,10 @@ export function Modul({ id, reiter }: { id: ModulId; reiter: string }) {
         )}
       </nav>
       {reiter === 'dateien' ? (
-        <Dateien dateien={dateien} />
+        <>
+          <Dateien dateien={dateien} />
+          <Ablage modul={id} />
+        </>
       ) : reiter === 'aufgaben' ? (
         <Aufgabenliste id={id} aufgaben={aufgaben} />
       ) : reiter === 'klausur' ? (
