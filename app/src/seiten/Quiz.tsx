@@ -17,7 +17,7 @@ export function Quiz({ modul, thema }: { modul?: ModulId; thema?: string }) {
 
   const fragen = l.inhalte.eintraege.filter(
     (e: Eintrag): e is Frage =>
-      e.typ !== 'karte' &&
+      (e.typ === 'mc' || e.typ === 'offen') &&
       l.stand.statusVon(e.id) === 'angenommen' &&
       (!modul || modulVon(e.id) === modul) &&
       (!thema || e.thema === thema),

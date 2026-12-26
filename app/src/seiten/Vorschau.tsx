@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { summe, teileVon } from '../daten/klausur'
 import { lager, useLager } from '../daten/lager'
 import { MODULE, modulVon, type Eintrag, type ModulId, type Status } from '../daten/typen'
 import { gehe } from '../ort'
 import { Bearbeiten } from '../teile/Bearbeiten'
 import { Leer, modulFarbe, Quellen } from '../teile/Kleinteile'
 import { Text } from '../teile/Text'
+import { zahl } from './Aufgaben'
 
 const REITER: [Status, string][] = [
   ['entwurf', 'Entwürfe'],
@@ -58,11 +60,11 @@ export function Vorschau({ modul }: { modul?: ModulId }) {
           <section key={schluessel} className="gruppe" style={modulFarbe(m)}>
             <header>
               <h2>
-                {inhalte.themaTitel(m, eintraege[0].thema)} <small>{MODULE.find((x) => x.id === m)!.name}</small>
+                {eintraege[0].typ === 'klausur' ? 'Probeklausuren' : inhalte.themaTitel(m, eintraege[0].thema)} <small>{MODULE.find((x) => x.id === m)!.name}</small>
               </h2>
               {reiter !== 'angenommen' && (
                 <button className="knopf farbig" onClick={() => setze(eintraege, 'angenommen')}>
-                  Alle {eintraege.length} annehmen
+                  {eintraege.length === 1 ? 'Annehmen' : `Alle ${eintraege.length} annehmen`}
                 </button>
               )}
             </header>
@@ -80,9 +82,11 @@ export function Vorschau({ modul }: { modul?: ModulId }) {
                         Annehmen
                       </button>
                     )}
-                    <button className="knopf" onClick={() => setBearbeitet(e)}>
-                      Bearbeiten
-                    </button>
+                    {e.typ !== 'klausur' && (
+                      <button className="knopf" onClick={() => setBearbeitet(e)}>
+                        Bearbeiten
+                      </button>
+                    )}
                     {reiter !== 'verworfen' && (
                       <button className="knopf still" onClick={() => setze([e], 'verworfen')}>
                         Verwerfen
@@ -106,6 +110,34 @@ function Inhalt({ eintrag: e }: { eintrag: Eintrag }) {
       <div className="zweispaltig">
         <Text>{e.vorne}</Text>
         <Text>{e.hinten}</Text>
+      </div>
+    )
+  }
+  if (e.typ === 'klausur') {
+    const teile = teileVon(e)
+    return (
+      <div>
+        <strong>{e.titel}</strong>
+        <p>
+          {e.minuten} Minuten, {zahl(summe(teile))} Punkte, {teile.length} Teilaufgaben. Hilfsmittel: {e.hilfsmittel}
+        </p>
+        <p className="gedaempft">Aufgaben und Lösungen zeigt die App erst beim Schreiben, damit du nichts vorwegnimmst.</p>
+      </div>
+    )
+  }
+  if (e.typ === 'aufgabe') {
+    return (
+      <div className="aufgabe">
+        <p className="art">Aufgabe</p>
+        <strong>{e.titel}</strong>
+        <Text>{e.frage}</Text>
+        <details>
+          <summary>{e.tipps.length === 1 ? '1 Tipp' : `${e.tipps.length} Tipps`} und Lösung</summary>
+          {e.tipps.map((t, i) => (
+            <Text key={i}>{`**Tipp ${i + 1}:** ${t}`}</Text>
+          ))}
+          <Text>{e.loesung}</Text>
+        </details>
       </div>
     )
   }

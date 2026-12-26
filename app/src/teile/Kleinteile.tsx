@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useLager } from '../daten/lager'
-import type { Eintrag, Klausur, ModulId } from '../daten/typen'
+import type { Klausur, ModulId, Quelle } from '../daten/typen'
 import { gehe, oeffnePdf } from '../ort'
 
 /** Setzt die Farbe des Moduls für alles darin. */
@@ -9,7 +9,7 @@ export function modulFarbe(modul: ModulId | undefined) {
 }
 
 /** Quellen eines Eintrags. Ein Tipp öffnet genau diese Seite. */
-export function Quellen({ eintrag }: { eintrag: Eintrag }) {
+export function Quellen({ eintrag }: { eintrag: { quellen: Quelle[]; herkunft?: string; loesungVon?: string } }) {
   const { inhalte } = useLager()
   return (
     <div className="quellen">
@@ -96,6 +96,26 @@ export function useTasten(tasten: Record<string, () => void>, aktiv = true): voi
     addEventListener('keydown', beiTaste)
     return () => removeEventListener('keydown', beiTaste)
   }, [aktiv])
+}
+
+/** Rückfrage vor einem Schritt, der sich nicht zurücknehmen lässt. */
+export function Rueckfrage(p: { titel: string; ja: string; nein: string; tue: () => void; abbruch: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => dialog.current?.showModal(), [])
+  return (
+    <dialog ref={dialog} className="rueckfrage" onClose={p.abbruch}>
+      <h2>{p.titel}</h2>
+      {p.children}
+      <div className="knoepfe">
+        <button className="knopf haupt" onClick={p.tue}>
+          {p.ja}
+        </button>
+        <button className="knopf" onClick={p.abbruch}>
+          {p.nein}
+        </button>
+      </div>
+    </dialog>
+  )
 }
 
 export function Leer({ titel, children }: { titel: string; children?: ReactNode }) {

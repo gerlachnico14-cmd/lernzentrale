@@ -8,6 +8,7 @@ import { leseGraph } from '../src/daten/graph.ts'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
 const MODULE = ['rewe', 'fp', 'algo', 'netze', 'wima', 'wi']
+const KENNUNG = { karte: 'k', mc: 'q', offen: 'q', aufgabe: 'a', klausur: 'p' }
 const fehler = []
 const melde = (wo, was) => fehler.push(`${wo}: ${was}`)
 const lies = (pfad) => JSON.parse(readFileSync(join(inhalte, pfad), 'utf8'))
@@ -46,19 +47,21 @@ for (const modul of MODULE) {
     const wo = `${modul}/${name}`
     const d = lies(wo)
     if (d.format !== 1 || d.modul !== modul || `${d.thema}.json` !== name) melde(wo, 'format, modul oder thema passt nicht zur Datei')
-    if (!themen.some((t) => t.id === d.thema)) melde(wo, 'Thema fehlt in themen.json')
+    if (d.thema !== 'klausur' && !themen.some((t) => t.id === d.thema)) melde(wo, 'Thema fehlt in themen.json')
     for (const e of d.eintraege) {
       const w = `${wo} ${e.id}`
       if (ids.has(e.id)) melde(w, 'ID doppelt')
       ids.set(e.id, e)
-      if (!new RegExp(`^${modul}-${d.thema}-[kq]-\\d{3}$`).test(e.id)) melde(w, 'ID hat nicht die Form modul-thema-k|q-000')
+      if (!new RegExp(`^${modul}-${d.thema}-${KENNUNG[e.typ]}-\\d{3}$`).test(e.id)) melde(w, `ID hat nicht die Form modul-thema-${KENNUNG[e.typ]}-000`)
+      if ((e.typ === 'klausur') !== (d.thema === 'klausur')) melde(w, 'Probeklausuren gehören nur in klausur.json')
       if (e.thema !== d.thema) melde(w, 'falsches Thema')
       if (!Number.isInteger(e.version) || e.version < 1) melde(w, 'version fehlt')
       if (!['unterlagen', 'ergaenzung'].includes(e.herkunft)) melde(w, 'herkunft fehlt')
       if (e.loesungVon && !['offiziell', 'claude'].includes(e.loesungVon)) melde(w, 'loesungVon ungültig')
       if (e.entfernt) continue
       if (!e.quellen?.length) melde(w, 'keine Quelle')
-      for (const q of e.quellen ?? []) {
+      const teile = e.typ === 'klausur' ? e.aufgaben.flatMap((a) => a.teile) : []
+      for (const q of [...(e.quellen ?? []), ...teile.flatMap((t) => t.quellen)]) {
         const datei = dateien.get(q.datei)
         if (!datei) melde(w, `Quelle ${q.datei} unbekannt`)
         else if (!(q.seite >= 1 && q.seite <= datei.seiten)) melde(w, `Seite ${q.seite} gibt es in ${q.datei} nicht`)
@@ -70,16 +73,31 @@ for (const modul of MODULE) {
             ? [e.frage, e.erklaerung, ...e.antworten.flatMap((a) => [a.text, a.warum ?? '–'])]
             : e.typ === 'offen'
               ? [e.frage, e.loesung, ...(e.erklaerung === undefined ? [] : [e.erklaerung])]
-              : (melde(w, `Typ ${e.typ} unbekannt`), [])
+              : e.typ === 'aufgabe'
+                ? [e.titel, e.frage, ...e.tipps, e.loesung]
+                : e.typ === 'klausur'
+                  ? [e.titel, e.hilfsmittel, ...e.aufgaben.map((a) => a.titel), ...teile.flatMap((t) => [t.frage, t.loesung])]
+                  : (melde(w, `Typ ${e.typ} unbekannt`), [])
       if (texte.some((t) => typeof t !== 'string' || !t.trim())) melde(w, 'leerer Text')
       if (e.typ === 'mc') {
         if (e.antworten.length < 3) melde(w, 'weniger als 3 Antworten')
         if (!e.antworten.some((a) => a.richtig)) melde(w, 'keine richtige Antwort')
         if (new Set(e.antworten.map((a) => a.text)).size !== e.antworten.length) melde(w, 'gleiche Antworten')
       }
-      if (e.typ !== 'karte' && !e.loesungVon && e.typ === 'offen') melde(w, 'offene Frage ohne loesungVon')
+      if (['offen', 'aufgabe'].includes(e.typ) && !e.loesungVon) melde(w, 'Lösung ohne loesungVon')
+      if (e.typ === 'aufgabe' && !e.tipps.length) melde(w, 'Aufgabe ohne Tipp')
+      if (e.typ === 'klausur') {
+        if (!(e.minuten > 0)) melde(w, 'minuten fehlt')
+        if (new Set(teile.map((t) => t.nr)).size !== teile.length) melde(w, 'Teilnummer doppelt')
+        for (const t of teile) {
+          if (!(t.punkte > 0)) melde(w, `Teil ${t.nr}: Punkte fehlen`)
+          if (!t.quellen?.length) melde(w, `Teil ${t.nr}: keine Quelle`)
+          if (!t.loesungVon) melde(w, `Teil ${t.nr}: loesungVon fehlt`)
+          if (!themen.some((x) => x.id === t.thema)) melde(w, `Teil ${t.nr}: Thema ${t.thema} fehlt in themen.json`)
+        }
+      }
       for (const t of texte) pruefeText(w, t ?? '')
-      zaehler[wo] ??= { karte: 0, mc: 0, offen: 0 }
+      zaehler[wo] ??= { karte: 0, mc: 0, offen: 0, aufgabe: 0, klausur: 0 }
       zaehler[wo][e.typ]++
     }
   }

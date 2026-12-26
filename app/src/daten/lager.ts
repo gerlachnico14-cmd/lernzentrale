@@ -200,6 +200,15 @@ export class Lager {
     return new Set(ids)
   }
 
+  /** Vermerk nur auf diesem Gerät, zum Beispiel eine begonnene Probeklausur. */
+  notiz<T>(name: string): Promise<T | undefined> {
+    return this.speicher.lies<T>(`notiz:${name}`)
+  }
+
+  setzeNotiz(name: string, wert: unknown): Promise<void> {
+    return this.speicher.setze(`notiz:${name}`, wert)
+  }
+
   exportiere(): Promise<string> {
     return exportiere(this.speicher)
   }

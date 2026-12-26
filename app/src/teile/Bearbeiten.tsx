@@ -19,7 +19,11 @@ export function Bearbeiten({ eintrag, fertig }: { eintrag: Eintrag; fertig: () =
         ? { vorne: f.vorne, hinten: f.hinten }
         : f.typ === 'mc'
           ? { frage: f.frage, antworten: f.antworten, erklaerung: f.erklaerung }
-          : { frage: f.frage, loesung: f.loesung, erklaerung: f.erklaerung ?? '' }
+          : f.typ === 'aufgabe'
+            ? { frage: f.frage, tipps: f.tipps, loesung: f.loesung }
+            : f.typ === 'offen'
+              ? { frage: f.frage, loesung: f.loesung, erklaerung: f.erklaerung ?? '' }
+              : {}
     await lager.melde({ art: 'bearbeitet', eintrag: eintrag.id, felder, basis: eintrag.version })
     fertig()
   }
@@ -40,10 +44,14 @@ export function Bearbeiten({ eintrag, fertig }: { eintrag: Eintrag; fertig: () =
           <Feld titel="Rückseite" wert={f.hinten} setze={(hinten) => setze({ hinten })} />
         </>
       )}
-      {f.typ !== 'karte' && <Feld titel="Frage" wert={f.frage} setze={(frage) => setze({ frage })} />}
+      {f.typ !== 'karte' && f.typ !== 'klausur' && <Feld titel="Frage" wert={f.frage} setze={(frage) => setze({ frage })} />}
       {f.typ === 'mc' && <Antworten frage={f} setze={(antworten) => setze({ antworten })} />}
-      {f.typ === 'offen' && <Feld titel="Lösung" wert={f.loesung} setze={(loesung) => setze({ loesung })} />}
-      {f.typ !== 'karte' && (
+      {f.typ === 'aufgabe' &&
+        f.tipps.map((t, i) => (
+          <Feld key={i} titel={`Tipp ${i + 1}`} wert={t} setze={(neu) => setze({ tipps: f.tipps.map((x, j) => (i === j ? neu : x)) })} />
+        ))}
+      {(f.typ === 'offen' || f.typ === 'aufgabe') && <Feld titel="Lösung" wert={f.loesung} setze={(loesung) => setze({ loesung })} />}
+      {(f.typ === 'mc' || f.typ === 'offen') && (
         <Feld titel="Erklärung" wert={f.erklaerung ?? ''} setze={(erklaerung) => setze({ erklaerung })} />
       )}
       {!mcGueltig && <p className="hinweis schlecht">Mindestens eine Antwort muss richtig sein.</p>}

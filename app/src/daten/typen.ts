@@ -63,7 +63,39 @@ export interface OffeneFrage extends Basis {
   punkte?: number
 }
 
-export type Eintrag = Karte | McFrage | OffeneFrage
+/** Rechen- oder Code-Aufgabe. Die Tipps werden einzeln aufgedeckt, die Lösung zuletzt. */
+export interface Aufgabe extends Basis {
+  typ: 'aufgabe'
+  titel: string
+  frage: string
+  tipps: string[]
+  loesung: string
+  punkte?: number
+}
+
+export interface Klausurteil {
+  /** Feste Nummer wie „1a“, unter der Antwort und Punkte gespeichert werden */
+  nr: string
+  /** Thema aus themen.json, für die Auswertung nach Themen */
+  thema: string
+  frage: string
+  loesung: string
+  punkte: number
+  loesungVon: 'offiziell' | 'claude'
+  quellen: Quelle[]
+}
+
+/** Ganze Probeklausur. Sie steht in `<modul>/klausur.json`, `thema` ist immer „klausur“. */
+export interface Probeklausur extends Basis {
+  typ: 'klausur'
+  titel: string
+  minuten: number
+  hilfsmittel: string
+  hinweis?: string
+  aufgaben: { titel: string; teile: Klausurteil[] }[]
+}
+
+export type Eintrag = Karte | McFrage | OffeneFrage | Aufgabe | Probeklausur
 
 export interface ThemenDatei {
   format: 1
@@ -121,6 +153,8 @@ export interface ModulDatei {
 
 export type Note = 1 | 2 | 3 | 4
 export type Status = 'entwurf' | 'angenommen' | 'verworfen'
+/** Aufgabe allein, mit Tipps oder nicht geschafft */
+export type Ergebnis = 'allein' | 'tipps' | 'nicht'
 
 /** Felder, die der Nutzer an einem Eintrag ändern darf */
 export type Aenderung = Partial<{
@@ -129,12 +163,16 @@ export type Aenderung = Partial<{
   frage: string
   loesung: string
   erklaerung: string
+  tipps: string[]
   antworten: McFrage['antworten']
 }>
 
 export type EreignisInhalt =
   | { art: 'karte'; eintrag: string; note: Note }
   | { art: 'quiz'; eintrag: string; richtig: boolean }
+  | { art: 'aufgabe'; eintrag: string; ergebnis: Ergebnis }
+  /** Abgegebene und selbst bewertete Probeklausur, Punkte je Teil */
+  | { art: 'klausur'; eintrag: string; minuten: number; punkte: Record<string, number> }
   | { art: 'status'; eintraege: string[]; status: Status }
   | { art: 'bearbeitet'; eintrag: string; felder: Aenderung | null; basis: number }
   | { art: 'termin'; modul: ModulId; klausur: Klausur | null }

@@ -431,6 +431,9 @@ button:disabled {
   color: inherit;
   opacity: 0.75;
 }
+.stand {
+  margin-bottom: 16px;
+}
 .dateien {
   margin-bottom: 28px;
 }
@@ -662,6 +665,176 @@ kbd {
   color: var(--leise);
 }
 
+.aufgabentitel {
+  margin-bottom: 12px;
+  font-size: 1.35rem;
+}
+.karte .tipp {
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-left: 4px solid var(--farbe);
+  border-radius: 0 var(--rund) var(--rund) 0;
+  background: var(--farbe-zart);
+}
+.tipp h2,
+.hinten > h2 {
+  margin-bottom: 6px;
+  font-size: 0.95rem;
+  color: var(--farbe);
+}
+textarea.code {
+  font: 0.95rem/1.5 ui-monospace, Consolas, 'Roboto Mono', monospace;
+  tab-size: 4;
+}
+.stufe.allein {
+  color: var(--gut);
+}
+.stufe.tipps {
+  color: var(--achtung);
+}
+.stufe.nicht {
+  color: var(--schlecht);
+}
+
+/* Probeklausur */
+.klausurkopf {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rand);
+  background: var(--grund);
+}
+.klausurkopf > :first-child {
+  justify-self: start;
+}
+.klausurkopf > :last-child {
+  justify-self: end;
+}
+.restzeit {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.restzeit.achtung {
+  color: var(--achtung);
+}
+.restzeit.schlecht {
+  color: var(--schlecht);
+}
+.klausurblatt {
+  display: grid;
+  gap: 20px;
+  width: min(920px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+.klausurblatt > * {
+  min-width: 0;
+}
+.eckdaten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0;
+}
+.eckdaten dt {
+  font-size: 0.85rem;
+  color: var(--leise);
+}
+.eckdaten dd {
+  margin: 0;
+  font-weight: 650;
+}
+.klausuraufgabe > h2 {
+  margin: 16px 0 12px;
+  color: var(--farbe);
+  font-size: 1.25rem;
+}
+.klausurteil {
+  margin-bottom: 16px;
+  padding: 20px clamp(16px, 3vw, 28px);
+  border: 1px solid var(--rand);
+  border-radius: var(--rund);
+  background: var(--flaeche);
+}
+.klausurteil .nummer {
+  margin-bottom: 8px;
+}
+.klausurteil h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  color: var(--leise);
+}
+.klausurteil .feld {
+  margin-bottom: 0;
+}
+.eigene,
+.musterloesung {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.eigene {
+  background: var(--grund);
+}
+.eigene pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.musterloesung {
+  background: var(--gut-zart);
+}
+.musterloesung .quellen {
+  margin-top: 14px;
+}
+.musterloesung .quelle {
+  background: var(--flaeche);
+}
+.punktwahl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.punktwahl output {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.punktwahl [aria-pressed='true'] {
+  border-color: var(--farbe);
+  background: var(--farbe-zart);
+  color: var(--farbe);
+}
+.versuche {
+  margin-top: 6px;
+}
+.themenpunkte li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rand);
+}
+.themenpunkte strong,
+.themenpunkte small {
+  display: block;
+}
+meter {
+  width: 100%;
+  height: 14px;
+}
+
 /* Vorschau */
 .vorschau > header {
   display: flex;
@@ -726,7 +899,35 @@ kbd {
   font-weight: 600;
 }
 
+.aufgabe {
+  display: grid;
+  gap: 8px;
+}
+.aufgabe > * {
+  min-width: 0;
+}
+.aufgabe summary {
+  width: fit-content;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.aufgabe details .text + .text {
+  margin-top: 1em;
+}
+
 /* Bearbeiten und Formulare */
+dialog.rueckfrage {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--flaeche);
+  color: var(--tinte);
+}
+.rueckfrage p {
+  margin: 10px 0 20px;
+}
 dialog.bearbeiten {
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -1070,6 +1271,12 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 520px) {
+  .themenpunkte li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .themenpunkte meter {
+    display: none;
+  }
   .note {
     font-size: 0.95rem;
   }

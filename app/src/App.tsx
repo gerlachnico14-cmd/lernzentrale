@@ -3,7 +3,9 @@ import { useLager } from './daten/lager'
 import { lernliste } from './daten/lernstand'
 import { istModul, MODULE, modulVon } from './daten/typen'
 import { gehe, useOrt } from './ort'
+import { Aufgaben } from './seiten/Aufgaben'
 import { Einstellungen } from './seiten/Einstellungen'
+import { Klausur } from './seiten/Klausur'
 import { Lernen } from './seiten/Lernen'
 import { Modul } from './seiten/Modul'
 import { Quiz } from './seiten/Quiz'
@@ -49,7 +51,14 @@ export function App({ update }: { update?: () => void }) {
   )
 
   let inhalt: React.ReactNode
-  if (pfad[0] === 'lernen' || pfad[0] === 'quiz') {
+  if (pfad[0] === 'aufgaben' || (pfad[0] === 'klausur' && pfad[1])) {
+    inhalt = (
+      <>
+        {l.speicherFehler && meldungen}
+        {pfad[0] === 'klausur' ? <Klausur key={pfad[1]} id={pfad[1]} /> : <Aufgaben modul={modul} thema={thema} id={suche.get('id') ?? undefined} />}
+      </>
+    )
+  } else if (pfad[0] === 'lernen' || pfad[0] === 'quiz') {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}

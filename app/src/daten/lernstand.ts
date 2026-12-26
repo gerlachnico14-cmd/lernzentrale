@@ -4,6 +4,7 @@ import {
   type Aenderung,
   type Eintrag,
   type Ereignis,
+  type Ergebnis,
   type Karte,
   type Klausur,
   type ModulId,
@@ -46,6 +47,12 @@ export interface QuizStand {
   zuletztRichtig: boolean
 }
 
+export interface KlausurErgebnis {
+  zeit: string
+  minuten: number
+  punkte: Record<string, number>
+}
+
 export interface Bearbeitung {
   felder: Aenderung
   basis: number
@@ -61,6 +68,10 @@ export class Lernstand {
   seiten = new Map<string, number>()
   karten = new Map<string, Card>()
   quiz = new Map<string, QuizStand>()
+  /** letztes Ergebnis je Aufgabe */
+  aufgaben = new Map<string, { ergebnis: Ergebnis; zeit: string }>()
+  /** alle Versuche je Probeklausur, älteste zuerst */
+  klausurErgebnisse = new Map<string, KlausurErgebnis[]>()
   /** erste Bewertung je Karte, für die Tagesgrenze neuer Karten */
   ersteAntwort = new Map<string, string>()
   klausuren: Klausuren
@@ -113,6 +124,14 @@ export class Lernstand {
           zuletzt: e.zeit,
           zuletztRichtig: e.richtig,
         })
+        break
+      }
+      case 'aufgabe':
+        this.aufgaben.set(e.eintrag, { ergebnis: e.ergebnis, zeit: e.zeit })
+        break
+      case 'klausur': {
+        const { zeit, minuten, punkte } = e
+        this.klausurErgebnisse.set(e.eintrag, [...(this.klausurErgebnisse.get(e.eintrag) ?? []), { zeit, minuten, punkte }])
         break
       }
       case 'status':

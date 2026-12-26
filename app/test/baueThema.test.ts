@@ -65,3 +65,58 @@ describe('Schreibhilfe für Inhalte', () => {
     expect(() => lesen('#k 1 | X3\na\n---\nb', 'rewe', 'test')).toThrow('unbekanntes Quellenkürzel')
   })
 })
+
+describe('Aufgaben und Probeklausuren', () => {
+  it('liest eine Aufgabe mit mehreren Tipps', () => {
+    const [a] = lesen('@quelle A rewe-a\n#a 3 | A2 | p8\nBilanz aufstellen\n\nStelle auf.\n---\nErst das Vermögen.\n---\nDann das Kapital.\n---\nFertig.', 'rewe', 'bilanz')
+    expect(a).toMatchObject({
+      id: 'rewe-bilanz-a-003',
+      typ: 'aufgabe',
+      titel: 'Bilanz aufstellen',
+      frage: 'Stelle auf.',
+      tipps: ['Erst das Vermögen.', 'Dann das Kapital.'],
+      loesung: 'Fertig.',
+      punkte: 8,
+      loesungVon: 'claude',
+    })
+    expect(() => lesen('@quelle A rewe-a\n#a 3 | A2\nTitel\n\nFrage\n---\nLösung', 'rewe', 'bilanz')).toThrow(/Tipp/)
+  })
+
+  const KLAUSUR = `@quelle A rewe-a
+#p 1 | A1
+Probeklausur 1
+minuten: 120
+hilfsmittel: keine
+
+## Aufgabe 1: Bilanz
+#t 1a | A2 | p6 off t:bilanz
+Stelle auf.
+---
+So.
+#t 1b = rewe-guv-q-002 | p4
+## Aufgabe 2: Kosten
+#t 2 | A3 | p2.5 t:kosten
+Rechne.
+---
+5
+`
+  const vorhanden = (id: string) =>
+    id === 'rewe-guv-q-002' ? { thema: 'guv', frage: 'F', loesung: 'L', erklaerung: 'E', loesungVon: 'claude', quellen: [{ datei: 'x', seite: 1 }] } : undefined
+
+  it('liest eine Probeklausur und übernimmt vorhandene Fragen', () => {
+    const [p] = lesen(KLAUSUR, 'rewe', 'klausur', vorhanden)
+    expect(p).toMatchObject({ id: 'rewe-klausur-p-001', typ: 'klausur', titel: 'Probeklausur 1', minuten: 120, hilfsmittel: 'keine' })
+    expect(p.aufgaben.map((a: { titel: string }) => a.titel)).toEqual(['Aufgabe 1: Bilanz', 'Aufgabe 2: Kosten'])
+    expect(p.aufgaben[0].teile).toEqual([
+      { nr: '1a', thema: 'bilanz', frage: 'Stelle auf.', loesung: 'So.', punkte: 6, loesungVon: 'offiziell', quellen: [{ datei: 'rewe-a', seite: 2 }] },
+      { nr: '1b', thema: 'guv', frage: 'F', loesung: 'L\n\nE', punkte: 4, loesungVon: 'claude', quellen: [{ datei: 'x', seite: 1 }] },
+    ])
+    expect(p.aufgaben[1].teile[0].punkte).toBe(2.5)
+  })
+
+  it('meldet fehlende Punkte, doppelte Nummern und unbekannte Einträge', () => {
+    expect(() => lesen(KLAUSUR.replace('p6 off', 'off'), 'rewe', 'klausur', vorhanden)).toThrow(/Punkte/)
+    expect(() => lesen(KLAUSUR.replace('#t 2 ', '#t 1a '), 'rewe', 'klausur', vorhanden)).toThrow(/doppelt/)
+    expect(() => lesen(KLAUSUR, 'rewe', 'klausur')).toThrow(/gibt es nicht/)
+  })
+})
