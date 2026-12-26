@@ -1318,6 +1318,7 @@ input[type='checkbox'] {
   z-index: 10;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   background: var(--grund);
 }
 .pdf header,
@@ -1341,6 +1342,7 @@ input[type='checkbox'] {
 }
 .pdf .werkzeuge {
   display: flex;
+  flex-shrink: 0;
 }
 .pdf .werkzeuge .knopf {
   font-size: 1.5rem;
@@ -1724,9 +1726,13 @@ input[type='checkbox'] {
   .plantag {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .plantag > div {
+  .plantag > div:not(.dauer) {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .plantag > .dauer {
+    grid-column: 2;
+    grid-row: 1;
   }
   .themenpunkte li {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1745,8 +1751,16 @@ input[type='checkbox'] {
     flex: 1 0 auto;
     padding: 0 8px;
   }
+  .pdf header,
+  .pdf footer {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .pdf header .knopf,
   .pdf footer .knopf {
-    min-width: 0;
+    flex-shrink: 0;
+    min-width: 44px;
+    padding-inline: 10px;
   }
 }
 .bogen {
