@@ -1338,6 +1338,53 @@ input[type='checkbox'] {
 .pdf .werkzeuge .knopf {
   font-size: 1.5rem;
 }
+.pdf .werkzeuge .suchen {
+  font-size: 1rem;
+}
+.pdfsuche {
+  position: absolute;
+  top: 60px;
+  right: 12px;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 144px);
+  padding: 12px;
+  border: 1px solid var(--rand);
+  border-radius: var(--rund);
+  background: var(--flaeche);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 25%);
+}
+.pdfsuche form {
+  display: flex;
+  gap: 4px;
+}
+.pdfsuche input {
+  flex: 1;
+  min-width: 0;
+}
+.pdfsuche ul {
+  overflow-y: auto;
+}
+.pdfsuche li button {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--rand);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.pdfsuche mark {
+  background: var(--achtung-zart);
+  color: var(--achtung);
+  font-weight: 700;
+}
 .pdf footer label {
   display: flex;
   align-items: center;

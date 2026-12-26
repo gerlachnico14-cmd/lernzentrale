@@ -2,7 +2,9 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lager, useLager } from '../daten/lager'
+import { suchform } from '../daten/suche'
 import { schliessePdf } from '../ort'
+import { PdfSuche } from '../teile/PdfSuche'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -20,6 +22,10 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
   const rahmen = useRef<HTMLDivElement>(null)
   const leinwand = useRef<HTMLCanvasElement>(null)
   const [platz, setPlatz] = useState({ b: 0, h: 0 })
+  const [suche, setSuche] = useState(false)
+  /** Erst nach dem ersten Öffnen der Suche wird der Text aller Seiten gelesen. */
+  const [gesucht, setGesucht] = useState(false)
+  const [wort, setWort] = useState('')
   // Ein Sprung zur Quelle merkt sich die Seite erst, wenn von dort weitergeblättert wird.
   const geblaettert = useRef(false)
 
@@ -55,6 +61,7 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
     return () => beobachter.disconnect()
   }, [])
 
+  const markiert = suchform(wort)
   const anzahl = pdf?.numPages ?? datei?.seiten ?? 1
   const nummer = Math.min(Math.max(1, seite), anzahl)
 
@@ -88,14 +95,39 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
       ziel.style.width = `${breite}px`
       ziel.style.height = `${hoehe}px`
       ziel.style.transform = ''
-      ziel.getContext('2d')!.drawImage(neu, 0, 0)
+      const stift = ziel.getContext('2d')!
+      stift.drawImage(neu, 0, 0)
       setGezeichnet(true)
+      if (markiert.length < 2) return
+      // Fundstellen anmalen. Die Lage im Textstück ist mit einer ähnlichen Schrift geschätzt.
+      const sicht = blatt.getViewport({ scale: passend * zoom * dichte })
+      const { items } = await blatt.getTextContent()
+      if (!aktiv) return
+      stift.globalCompositeOperation = 'multiply'
+      stift.fillStyle = '#ffe066'
+      stift.font = '40px Arial, sans-serif'
+      for (const i of items) {
+        if (!('str' in i) || i.str === '') continue
+        const text = i.str.normalize('NFKC')
+        const klein = text.toLowerCase()
+        const breiteBis = (n: number) => stift.measureText(text.slice(0, n)).width / stift.measureText(text).width
+        for (let p = klein.indexOf(markiert); p >= 0; p = klein.indexOf(markiert, p + markiert.length)) {
+          const [a, b, , , x, y] = i.transform as number[]
+          const laenge = Math.hypot(a, b) || 1
+          const bei = (anteil: number, hoehe: number) =>
+            sicht.convertToViewportPoint(x + (a / laenge) * i.width * anteil - (b / laenge) * hoehe, y + (b / laenge) * i.width * anteil + (a / laenge) * hoehe)
+          const [x1, y1] = bei(breiteBis(p), -0.25 * i.height)
+          const [x2, y2] = bei(breiteBis(p + markiert.length), i.height)
+          stift.fillRect(Math.min(x1, x2) - 2, Math.min(y1, y2), Math.abs(x2 - x1) + 4, Math.abs(y2 - y1))
+        }
+      }
+      stift.globalCompositeOperation = 'source-over'
     })()
     return () => {
       aktiv = false
       aufgabe?.cancel()
     }
-  }, [pdf, nummer, zoom, platz])
+  }, [pdf, nummer, zoom, platz, markiert])
 
   // Gelesene Seite merken, aber nicht bei jedem schnellen Blättern.
   const merke = useCallback(() => {
@@ -120,9 +152,19 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
     [anzahl],
   )
 
+  function oeffneSuche() {
+    setGesucht(true)
+    setSuche(true)
+  }
+
   useEffect(() => {
     const beiTaste = (e: KeyboardEvent) => {
       const ziel = e.target as HTMLElement
+      if (e.key === 'f' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        oeffneSuche()
+        return
+      }
       if (ziel.closest('input') || (e.key === ' ' && ziel.closest('button'))) return
       if (e.key === 'Escape') schliessePdf()
       else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') blaettere(nummer + 1)
@@ -146,6 +188,9 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
         </button>
         <strong className="name">{datei?.name ?? dateiId}</strong>
         <div className="werkzeuge">
+          <button className="knopf still suchen" disabled={!pdf} aria-expanded={suche} onClick={() => (suche ? setSuche(false) : oeffneSuche())}>
+            Suchen
+          </button>
           <button className="knopf still" aria-label="Kleiner" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.25))}>
             −
           </button>
@@ -164,6 +209,19 @@ export default function PdfAnsicht({ dateiId, sprung }: { dateiId: string; sprun
           </>
         )}
       </div>
+      {gesucht && pdf && (
+        <PdfSuche
+          pdf={pdf}
+          wort={wort}
+          setzeWort={setWort}
+          offen={suche}
+          schliesse={() => setSuche(false)}
+          springe={(zu) => {
+            blaettere(zu)
+            setSuche(false)
+          }}
+        />
+      )}
       <footer>
         <button className="knopf" disabled={nummer <= 1} onClick={() => blaettere(nummer - 1)}>
           Zurück
