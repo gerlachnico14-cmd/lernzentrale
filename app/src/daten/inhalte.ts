@@ -1,6 +1,6 @@
 import type { Klausuren } from './lernstand'
 import type { InhaltsDatei } from './speicher'
-import { istModul, type Datei, type Eintrag, type Karte, type ModulDatei, type ModulId, type Thema, type ThemenDatei, type ThemenListe } from './typen'
+import { istModul, type Datei, type Eintrag, type Karte, type ModulDatei, type ModulId, type Thema, type ThemenDatei, type ThemenListe, type Video } from './typen'
 
 /** Alle Lerninhalte im Speicher, aufbereitet aus den Dateien des privaten Repositorys. */
 export class Inhalte {
@@ -42,6 +42,13 @@ export class Inhalte {
 
   themaTitel(modul: ModulId, thema: string): string {
     return this.themen.get(modul)?.find((t) => t.id === thema)?.titel ?? thema
+  }
+
+  /** Nur https-Links: Inhaltsdateien sollen keine anderen Adressen öffnen können. */
+  videos(modul: ModulId, thema: string): Video[] {
+    const https = (v: { url: string }) => v.url.startsWith('https://')
+    const videos = this.themen.get(modul)?.find((t) => t.id === thema)?.videos ?? []
+    return videos.filter(https).map((v) => ({ ...v, kapitel: v.kapitel?.filter(https) }))
   }
 
   dateienVon(modul: ModulId): Datei[] {

@@ -37,6 +37,11 @@ const zaehler = {}
 for (const modul of MODULE) {
   if (!existsSync(join(inhalte, modul))) continue
   const themen = existsSync(join(inhalte, modul, 'themen.json')) ? lies(`${modul}/themen.json`).themen : []
+  for (const t of themen) {
+    for (const v of (t.videos ?? []).flatMap((v) => [v, ...(v.kapitel ?? [])])) {
+      if (!v.titel?.trim() || !v.url?.startsWith('https://')) melde(`${modul}/themen.json ${t.id}`, 'Video braucht titel und eine https-Adresse')
+    }
+  }
   for (const name of readdirSync(join(inhalte, modul)).filter((n) => n.endsWith('.json') && n !== 'themen.json')) {
     const wo = `${modul}/${name}`
     const d = lies(wo)

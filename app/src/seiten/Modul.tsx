@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { lager, useLager } from '../daten/lager'
 import { lernliste } from '../daten/lernstand'
-import { MODULE, type Datei, type Karte, type ModulId } from '../daten/typen'
+import { MODULE, type Datei, type Karte, type ModulId, type Video } from '../daten/typen'
 import { gehe, oeffnePdf } from '../ort'
 import { Leer, modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
 
@@ -78,6 +78,7 @@ function Themen({ id }: { id: ModulId }) {
     const karten = teil.filter((e): e is Karte => e.typ === 'karte')
     const fragen = teil.length - karten.length
     const liste = lernliste(karten, stand, jetzt)
+    const videos = thema ? inhalte.videos(id, thema) : []
     const zusatz = thema ? `&thema=${encodeURIComponent(thema)}` : ''
     return (
       <li key={thema ?? 'alle'} className={thema ? undefined : 'alle'}>
@@ -93,6 +94,7 @@ function Themen({ id }: { id: ModulId }) {
         <button className="knopf" disabled={fragen === 0} onClick={() => gehe(`/quiz?modul=${id}${zusatz}`)}>
           Quiz <small>{fragen}</small>
         </button>
+        {videos.length > 0 && <Videos videos={videos} />}
       </li>
     )
   }
@@ -102,6 +104,34 @@ function Themen({ id }: { id: ModulId }) {
       {themen.length > 1 && zeile('Alle Themen')}
       {themen.map((t) => zeile(inhalte.themaTitel(id, t), t))}
     </ul>
+  )
+}
+
+function Videos({ videos }: { videos: Video[] }) {
+  return (
+    <details className="videos">
+      <summary>{videos.length === 1 ? '1 Vorlesungsvideo' : `${videos.length} Vorlesungsvideos`}</summary>
+      <p className="gedaempft">Öffnet im Browser und braucht die Anmeldung der Hochschule.</p>
+      {videos.map((v) => (
+        <div key={v.url}>
+          <a href={v.url} target="_blank" rel="noreferrer">
+            {v.titel}
+          </a>
+          {v.dauer && <small> {v.dauer}</small>}
+          {v.kapitel && v.kapitel.length > 0 && (
+            <ul>
+              {v.kapitel.map((k) => (
+                <li key={k.url}>
+                  <a href={k.url} target="_blank" rel="noreferrer">
+                    <span className="zeit">{k.zeit}</span> {k.titel}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </details>
   )
 }
 

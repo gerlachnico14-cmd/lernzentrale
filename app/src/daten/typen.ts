@@ -77,6 +77,16 @@ export interface Thema {
   titel: string
   /** Klausurgewicht 1 (selten) bis 3 (sehr wichtig) */
   gewicht: 1 | 2 | 3
+  videos?: Video[]
+}
+
+/** Vorlesungsvideo auf einer fremden Seite. Die App verlinkt nur, sie lädt nichts davon. */
+export interface Video {
+  titel: string
+  url: string
+  dauer?: string
+  /** Sprungmarken: `zeit` ist der angezeigte Text, z. B. „14:03“ */
+  kapitel?: { zeit: string; titel: string; url: string }[]
 }
 
 export interface ThemenListe {

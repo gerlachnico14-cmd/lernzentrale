@@ -372,12 +372,52 @@ button:disabled {
   color: var(--tinte);
   font-weight: 600;
 }
-.themen li {
+.themen > li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--rand);
+}
+.videos {
+  flex-basis: 100%;
+}
+.videos summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 48px;
+  color: var(--leise);
+  cursor: pointer;
+}
+.videos summary::before {
+  content: '▸';
+}
+.videos[open] summary::before {
+  content: '▾';
+}
+.videos > p {
+  margin: 0 0 4px;
+}
+.videos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.videos li {
+  border-top: 1px solid var(--rand);
+}
+.videos li a {
+  display: flex;
+}
+.videos .zeit {
+  flex: none;
+  width: 3.5em;
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
 }
 .themen .titel {
   flex: 1;
@@ -1020,9 +1060,6 @@ input[type='checkbox'] {
   .start,
   .zweispaltig {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .themen li {
-    flex-wrap: wrap;
   }
   .themen .titel {
     flex-basis: 100%;
