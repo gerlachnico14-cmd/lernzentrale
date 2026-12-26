@@ -952,9 +952,13 @@ input[type='checkbox'] {
   stroke-linejoin: round;
 }
 .text .katex-display {
+  text-align: left;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 2px 0;
+}
+.text .katex-display > .katex {
+  text-align: left;
 }
 .hljs-keyword,
 .hljs-tag .hljs-name {

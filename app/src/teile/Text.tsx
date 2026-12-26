@@ -7,6 +7,7 @@ import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import 'katex/dist/katex.min.css'
+import { formelnAbsetzen } from '../daten/formel'
 import { Graph } from './Graph'
 
 /** Text der Lerninhalte: Markdown mit Formeln, Code und Graphen. HTML darin wird nicht ausgeführt. */
@@ -37,7 +38,7 @@ export const Text = memo(function Text({ children }: { children: string }) {
           ),
         }}
       >
-        {children}
+        {formelnAbsetzen(children)}
       </Markdown>
     </div>
   )
