@@ -557,6 +557,7 @@ button:disabled {
 /* Lernen und Quiz */
 .lernen {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
@@ -623,7 +624,9 @@ button:disabled {
 }
 .umdrehen {
   flex: 1;
+  min-width: 0;
   min-height: 72px;
+  white-space: normal;
   font-size: 1.15rem;
 }
 .note {
@@ -666,6 +669,8 @@ button:disabled {
 }
 .quelle {
   min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 6px 14px;
   border-radius: 22px;
   background: var(--farbe-zart);
@@ -1494,6 +1499,14 @@ input[type='checkbox'] {
   }
   .note {
     font-size: 0.95rem;
+  }
+  .reiter {
+    gap: 0;
+    overflow-x: auto;
+  }
+  .reiter button {
+    flex: 1 0 auto;
+    padding: 0 8px;
   }
   .pdf footer .knopf {
     min-width: 0;

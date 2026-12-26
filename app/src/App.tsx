@@ -39,6 +39,8 @@ export function App({ update }: { update?: () => void }) {
   const modul = istModul(wunsch) ? wunsch : undefined
   const thema = suche.get('thema') ?? undefined
   const pdf = suche.get('pdf')
+  // Andere Auswahl heißt neue Runde, sonst bliebe der alte Zählerstand stehen.
+  const auswahl = `${modul}/${thema}`
 
   const meldungen = (
     <>
@@ -64,14 +66,14 @@ export function App({ update }: { update?: () => void }) {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}
-        {pfad[0] === 'klausur' ? <Klausur key={pfad[1]} id={pfad[1]} /> : <Aufgaben modul={modul} thema={thema} id={suche.get('id') ?? undefined} />}
+        {pfad[0] === 'klausur' ? <Klausur key={pfad[1]} id={pfad[1]} /> : <Aufgaben key={auswahl} modul={modul} thema={thema} id={suche.get('id') ?? undefined} />}
       </>
     )
   } else if (pfad[0] === 'lernen' || pfad[0] === 'quiz') {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}
-        {pfad[0] === 'lernen' ? <Lernen key={suche.get('modul') ?? ''} modul={modul} thema={thema} /> : <Quiz modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
+        {pfad[0] === 'lernen' ? <Lernen key={auswahl} modul={modul} thema={thema} /> : <Quiz key={auswahl} modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
       </>
     )
   } else {
