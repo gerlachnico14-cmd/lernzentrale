@@ -114,6 +114,17 @@ Rechne.
     expect(p.aufgaben[1].teile[0].punkte).toBe(2.5)
   })
 
+  it('lässt bei übernommenen Fragen die Herkunftsangabe weg und erlaubt Nummern wie 1.1', () => {
+    const text = KLAUSUR.replace('#t 1b ', '#t 1.2 ')
+    const mit = (frage: string) => () => ({ thema: 'java-io', frage, loesung: 'L', loesungVon: 'claude', quellen: [{ datei: 'x', seite: 1 }] })
+    const teil = (frage: string) => lesen(text, 'rewe', 'klausur', mit(frage))[0].aufgaben[0].teile[1]
+    expect(teil('Klausur WiSe 2025, Aufgabe 1.1. Was kommt heraus?')).toMatchObject({ nr: '1.2', frage: 'Was kommt heraus?' })
+    expect(teil('Klausur SoSe 2024, Aufgabe 1.3.\n\na) Welche Ausgabe?').frage).toBe('a) Welche Ausgabe?')
+    expect(teil('Klausur SoSe 2023, Aufgabe 2c (ähnlich WiSe 2022). Wie?').frage).toBe('Wie?')
+    expect(teil('Klausur WiSe 2022, Aufgabe 3c und 3d. Schreibe.').frage).toBe('Schreibe.')
+    expect(teil('Die Klausur dauert 120 Minuten. Warum?').frage).toBe('Die Klausur dauert 120 Minuten. Warum?')
+  })
+
   it('meldet fehlende Punkte, doppelte Nummern und unbekannte Einträge', () => {
     expect(() => lesen(KLAUSUR.replace('p6 off', 'off'), 'rewe', 'klausur', vorhanden)).toThrow(/Punkte/)
     expect(() => lesen(KLAUSUR.replace('#t 2 ', '#t 1a '), 'rewe', 'klausur', vorhanden)).toThrow(/doppelt/)

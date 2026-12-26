@@ -49,7 +49,8 @@ import { fileURLToPath } from 'node:url'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
 const KOPF = /^#(k|mc|o|a|p) (\d+) \| ([^|]+?)(?: \| (.+))?$/
-const TEIL = /^#t (\w+)(?: = (\S+))?(?: \| ([^|]+?))?(?: \| (.+))?$/
+const HERKUNFT = /^Klausur (?:SoSe|WiSe|WS|SS) \d[\d/]*(?:, Aufgabe \d[\w.]*?(?: und \d\w*)?)?(?: \([^)]*\))?\.\s+/
+const TEIL = /^#t ([\w.]+)(?: = (\S+))?(?: \| ([^|]+?))?(?: \| (.+))?$/
 const TYP = { k: 'karte', mc: 'mc', o: 'offen', a: 'aufgabe', p: 'klausur' }
 const KENNUNG = { k: 'k', mc: 'q', o: 'q', a: 'a', p: 'p' }
 
@@ -150,7 +151,9 @@ function klausur(zeilen, wo, { quellenVon, punkteVon, vorhanden }) {
         const e = vorhanden(t.aus)
         if (!e?.frage || !e.loesung) throw new Error(`${woTeil}: ${t.aus} gibt es nicht oder hat keine Lösung`)
         const loesung = e.erklaerung ? `${e.loesung}\n\n${e.erklaerung}` : e.loesung
-        return { nr: t.nr, thema: thema ?? e.thema, frage: e.frage, loesung, punkte, loesungVon: e.loesungVon, quellen: e.quellen }
+        // In der Probeklausur selbst ist klar, aus welcher Klausur die Frage stammt.
+        const frage = e.frage.replace(HERKUNFT, '')
+        return { nr: t.nr, thema: thema ?? e.thema, frage, loesung, punkte, loesungVon: e.loesungVon, quellen: e.quellen }
       }
       const texte = trenne(t.zeilen)
       if (texte.length !== 2 || texte.some((x) => !x)) throw new Error(`${woTeil}: Frage und Lösung zwischen --- stimmen nicht`)
@@ -230,7 +233,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const thema = basename(pfad, '.md')
     const modul = basename(dirname(pfad))
     const neu = lesen(readFileSync(pfad, 'utf8'), modul, thema, (id) => {
-      const quelle = join(inhalte, modul, `${id.split('-')[1]}.json`)
+      const quelle = join(inhalte, modul, `${id.split('-').slice(1, -2).join('-')}.json`)
       return existsSync(quelle) ? JSON.parse(readFileSync(quelle, 'utf8')).eintraege.find((e) => e.id === id) : undefined
     })
     const ziel = join(inhalte, modul, `${thema}.json`)

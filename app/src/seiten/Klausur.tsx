@@ -148,6 +148,12 @@ function Schreiben({ klausur: k, versuch, halte, beenden }: VersuchProps) {
       <main className="klausurblatt">
         {rest <= 0 && <p className="hinweis schlecht">Die Zeit ist um. Gib jetzt ab, damit das Ergebnis zur echten Klausur passt.</p>}
         <h1>{k.titel}</h1>
+        {k.herkunft === 'unterlagen' && (
+          <div className="bogen">
+            {k.hinweis && <Text>{k.hinweis}</Text>}
+            <Quellen eintrag={k} />
+          </div>
+        )}
         {k.aufgaben.map((a) => (
           <section key={a.titel} className="klausuraufgabe">
             <h2>
