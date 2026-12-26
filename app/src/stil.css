@@ -924,6 +924,131 @@ meter {
   height: 14px;
 }
 
+/* Statistik */
+.statistik h2 + p {
+  margin-top: 12px;
+}
+.statistik .eckdaten {
+  margin: 16px 0;
+}
+.statistik table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.statistik :is(th, td) {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--rand);
+  text-align: left;
+  vertical-align: top;
+}
+.statistik td button {
+  min-height: 40px;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--rand);
+}
+.statistik .schwach {
+  color: var(--schlecht);
+  font-weight: 600;
+}
+.statistik summary {
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.statistik .themen strong {
+  color: var(--farbe);
+}
+.modulstand > li {
+  border-bottom: 1px solid var(--rand);
+}
+.modulstand summary > * {
+  margin-left: 6px;
+}
+.modulstand + p {
+  margin-top: 16px;
+}
+.balken {
+  display: block;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--rand);
+}
+.balken > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--farbe);
+}
+.saeulen {
+  margin: 0;
+}
+.saeulen .flaeche {
+  position: relative;
+  height: 220px;
+  margin: 16px 0 60px 40px;
+}
+.saeulen ol {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.saeulen li {
+  position: relative;
+}
+.saeulen li button {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.saeulen li small {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding-top: 6px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-align: center;
+}
+.saeule {
+  width: min(24px, 60%);
+  border-radius: 4px 4px 0 0;
+  background: var(--blau);
+}
+.saeulen li button:not([aria-pressed='true']) .saeule {
+  opacity: 0.6;
+}
+.linie {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--rand);
+  font-size: 0.75rem;
+  line-height: 0;
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
+  text-indent: -40px;
+}
+.linie.ziel {
+  z-index: 1;
+  border-top: 1.5px dashed var(--leise);
+  text-indent: 0;
+  pointer-events: none;
+}
+.linie.ziel span {
+  position: absolute;
+  left: 4px;
+  bottom: 10px;
+}
+
 /* Vorschau */
 .vorschau > header {
   display: flex;

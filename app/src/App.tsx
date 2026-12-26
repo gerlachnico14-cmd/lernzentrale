@@ -12,6 +12,7 @@ import { Plan } from './seiten/Plan'
 import { Quiz } from './seiten/Quiz'
 import { Skript, type SkriptAnsicht } from './seiten/Skript'
 import { Start } from './seiten/Start'
+import { Statistik } from './seiten/Statistik'
 import { Vorschau } from './seiten/Vorschau'
 import { AbgleichAnzeige, modulFarbe } from './teile/Kleinteile'
 
@@ -86,6 +87,8 @@ export function App({ update }: { update?: () => void }) {
             <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
           ) : pfad[0] === 'plan' ? (
             <Plan />
+          ) : pfad[0] === 'statistik' ? (
+            <Statistik />
           ) : pfad[0] === 'vorschau' ? (
             <Vorschau modul={modul} />
           ) : pfad[0] === 'einstellungen' ? (
@@ -131,6 +134,9 @@ function Leiste({ aktiv }: { aktiv: string[] }) {
       </button>
       <button aria-current={aktiv[0] === 'plan'} onClick={() => gehe('/plan')}>
         Lernplan
+      </button>
+      <button aria-current={aktiv[0] === 'statistik'} onClick={() => gehe('/statistik')}>
+        Statistik
       </button>
       <div className="module">
         {module.map((m) => (

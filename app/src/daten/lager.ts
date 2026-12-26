@@ -6,6 +6,7 @@ import { Inhalte } from './inhalte'
 import { LERNZEIT, lernplan, type Plan } from './lernplan'
 import { Lernstand, tagesbeginn } from './lernstand'
 import { Speicher, type Zugang } from './speicher'
+import { statistik, type Statistik } from './statistik'
 import type { Ereignis, EreignisInhalt } from './typen'
 
 const TAKT = 2 * 60_000
@@ -228,6 +229,10 @@ export class Lager {
 
   einstellung<T extends string | number | boolean>(name: string, vorgabe: T): T {
     return (this.stand.einstellungen.get(name) as T | undefined) ?? vorgabe
+  }
+
+  statistik(jetzt = new Date()): Statistik {
+    return statistik(this.inhalte, this.ereignisse, this.stand, jetzt)
   }
 
   /** Lernplan aus dem Stand von heute Morgen. Er wird nur neu berechnet, wenn sich daran etwas ändert. */
