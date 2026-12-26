@@ -196,8 +196,8 @@ export type EreignisInhalt =
   | { art: 'gelesen'; eintrag: string }
   /** Selbst erklärt: `punkte` sind die Nummern der genannten von `von` Kernpunkten */
   | { art: 'erklaert'; eintrag: string; text: string; punkte: number[]; von: number }
-  /** Mit dem Lerntimer gemessene Zeit, die beim Zeitpunkt des Ereignisses endet */
-  | { art: 'lernzeit'; minuten: number }
+  /** Mit dem Lerntimer gemessene Zeit. `ende` kann vor dem Ereignis liegen, wenn die App zu war. */
+  | { art: 'lernzeit'; minuten: number; ende: string }
   | { art: 'status'; eintraege: string[]; status: Status }
   | { art: 'bearbeitet'; eintrag: string; felder: Aenderung | null; basis: number }
   | { art: 'termin'; modul: ModulId; klausur: Klausur | null }

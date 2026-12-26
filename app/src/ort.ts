@@ -32,8 +32,12 @@ export function useOrt(): Ort {
 }
 
 export function gehe(ziel: string, ersetze = false): void {
+  const pfad = () => lies(location.hash).pfad.join('/')
+  const vorher = pfad()
   history[ersetze ? 'replaceState' : 'pushState']({ intern: true }, '', `#${ziel}`)
   dispatchEvent(new Event(GEAENDERT))
+  // Eine andere Seite beginnt oben. Eine PDF über der Seite lässt sie stehen, „Zurück“ stellt der Browser selbst wieder her.
+  if (pfad() !== vorher) scrollTo(0, 0)
 }
 
 /** Zurück in der App, sonst zur angegebenen Seite. */

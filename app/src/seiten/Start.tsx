@@ -1,9 +1,11 @@
 import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
 import { blockStand, geplanteKarten, heuteErledigt } from '../daten/lernplan'
 import { lernliste } from '../daten/lernstand'
+import { TIMER_LERNEN } from '../daten/timer'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
 import { modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
+import { starteTimer } from '../teile/Timerleiste'
 
 export function Start() {
   const l = useLager()
@@ -47,6 +49,11 @@ export function Start() {
                 ? 'Die Karten für heute sind geschafft. Im Modul kannst du weitere vorziehen.'
                 : 'Für heute sind keine Karten mehr fällig.'}
           </p>
+        )}
+        {l.inhalte.eintraege.length > 0 && !l.timer && (
+          <button className="knopf" onClick={() => starteTimer('lernen')}>
+            Lerntimer starten, {l.einstellung('timerLernen', TIMER_LERNEN)} Min.
+          </button>
         )}
         {!l.zugang && (
           <button className="knopf haupt" onClick={() => gehe('/einstellungen')}>

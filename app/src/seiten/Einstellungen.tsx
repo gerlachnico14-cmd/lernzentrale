@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
 import { LERNZEIT } from '../daten/lernplan'
+import { TIMER_LERNEN, TIMER_PAUSE } from '../daten/timer'
 import { MODULE, type Klausur, type ModulId } from '../daten/typen'
 import { modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
 
@@ -10,6 +11,7 @@ export function Einstellungen() {
       <h1>Einstellungen</h1>
       <Abgleich />
       <Lernen />
+      <Timer />
       <Termine />
       <Backup />
       <p className="gedaempft">Version {__VERSION__}</p>
@@ -154,6 +156,29 @@ function Lernen() {
             onClick={() => design !== wert && void l.melde({ art: 'einstellung', name: 'design', wert })}
           >
             {titel}
+          </button>
+        ))}
+      </fieldset>
+    </section>
+  )
+}
+
+function Timer() {
+  const l = useLager()
+  const ton = l.einstellung('timerTon', false)
+  return (
+    <section>
+      <h2>Lerntimer</h2>
+      <p className="gedaempft">
+        Solange er läuft, bleibt der Bildschirm an. Liegt die App im Hintergrund, meldet sie das Ende erst beim Öffnen. Die Zeit zählt trotzdem.
+      </p>
+      <Zahlfeld titel="Lernen in Minuten" name="timerLernen" vorgabe={TIMER_LERNEN} von={1} bis={240} />
+      <Zahlfeld titel="Pause in Minuten" name="timerPause" vorgabe={TIMER_PAUSE} von={1} bis={120} />
+      <fieldset className="auswahl">
+        <legend>Ton am Ende</legend>
+        {[false, true].map((wert) => (
+          <button key={String(wert)} type="button" aria-pressed={ton === wert} onClick={() => ton !== wert && void l.melde({ art: 'einstellung', name: 'timerTon', wert })}>
+            {wert ? 'An' : 'Aus'}
           </button>
         ))}
       </fieldset>

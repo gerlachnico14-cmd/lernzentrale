@@ -14,6 +14,7 @@ import { Skript, type SkriptAnsicht } from './seiten/Skript'
 import { Start } from './seiten/Start'
 import { Statistik } from './seiten/Statistik'
 import { Vorschau } from './seiten/Vorschau'
+import { Timerleiste } from './teile/Timerleiste'
 import { AbgleichAnzeige, modulFarbe } from './teile/Kleinteile'
 
 const PdfAnsicht = lazy(() => import('./seiten/PdfAnsicht'))
@@ -103,6 +104,7 @@ export function App({ update }: { update?: () => void }) {
 
   return (
     <>
+      {pfad[0] !== 'klausur' && <Timerleiste />}
       {inhalt}
       {pdf && (
         <Suspense fallback={<div className="pdf" />}>

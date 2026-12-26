@@ -128,7 +128,7 @@ function jeTag(inhalte: Inhalte, ereignisse: readonly Ereignis[], jetzt: Date, a
   for (const e of ereignisse) {
     const zeit = Date.parse(e.zeit)
     if (zeit < ab) continue
-    if (e.art === 'lernzeit') spannen.push([zeit - e.minuten * MINUTE, zeit])
+    if (e.art === 'lernzeit') spannen.push([Date.parse(e.ende) - e.minuten * MINUTE, Date.parse(e.ende)])
     else if (e.art === 'klausur') {
       // Wer erst am nächsten Tag abgibt, hat nicht die ganze Zeit geschrieben.
       const k = inhalte.nachId.get(e.eintrag)

@@ -32,6 +32,8 @@ let lfd = 0
 const e = (tag: number, stunde: number, minute: number, inhalt: EreignisInhalt, geraet = 'pc'): Ereignis =>
   ({ ...inhalt, id: `s${++lfd}`, geraet, zeit: new Date(2027, 0, tag, stunde, minute).toISOString() }) as Ereignis
 const annahme = e(1, 0, 0, { art: 'status', eintraege: inhalte.eintraege.map((x) => x.id), status: 'angenommen' })
+const timer = (tag: number, stunde: number, minute: number, minuten: number) =>
+  e(tag, stunde, minute, { art: 'lernzeit', minuten, ende: new Date(2027, 0, tag, stunde, minute).toISOString() })
 const quiz = (richtig: boolean, eintrag = 'rewe-bilanz-q-001'): EreignisInhalt => ({ art: 'quiz', eintrag, richtig })
 const rechne = (liste: Ereignis[]) => statistik(inhalte, [annahme, ...liste], new Lernstand([annahme, ...liste]), JETZT)
 const thema = (liste: Ereignis[], id: string) => rechne(liste).themen.find((t) => t.thema === id)!
@@ -88,13 +90,13 @@ describe('Lernzeit', () => {
       e(10, 10, 1, quiz(true)),
       e(10, 10, 5, quiz(true)),
       e(10, 10, 6, quiz(true), 'tablet'),
-      e(10, 10, 25, { art: 'lernzeit', minuten: 25 }),
+      timer(10, 10, 25, 25),
     ]
     expect(heute(liste).minuten).toBe(25)
   })
 
   it('teilt Lernzeit über Mitternacht auf beide Tage auf', () => {
-    const { tage } = rechne([e(10, 0, 10, { art: 'lernzeit', minuten: 30 })])
+    const { tage } = rechne([timer(10, 0, 10, 30)])
     expect(tage.slice(-2).map((t) => t.minuten)).toEqual([20, 10])
   })
 

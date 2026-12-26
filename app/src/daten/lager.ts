@@ -7,6 +7,7 @@ import { LERNZEIT, lernplan, type Plan } from './lernplan'
 import { Lernstand, tagesbeginn } from './lernstand'
 import { Speicher, type Zugang } from './speicher'
 import { statistik, type Statistik } from './statistik'
+import { endeVon, gelernt, type Timerlauf } from './timer'
 import type { Ereignis, EreignisInhalt } from './typen'
 
 const TAKT = 2 * 60_000
@@ -33,6 +34,7 @@ export class Lager {
   abgleich: AbgleichInfo = { laeuft: false, offen: 0, fehlerhaft: [] }
   /** Fehler beim Speichern auf dem Gerät. Muss sichtbar sein, sonst ginge Lernstand unbemerkt verloren. */
   speicherFehler?: string
+  timer?: Timerlauf
 
   private speicher!: Speicher
   private ereignisse: Ereignis[] = []
@@ -61,6 +63,7 @@ export class Lager {
     this.zugang = await this.speicher.lies<Zugang>('zugang')
     this.verzeichnis = (await this.speicher.lies<Record<string, string>>('verzeichnis')) ?? {}
     this.abgleich.letzter = await this.speicher.lies<string>('letzterAbgleich')
+    this.timer = await this.notiz<Timerlauf>('timer')
     this.inhalte = new Inhalte(await this.speicher.alleInhalte())
     this.nimm(await this.speicher.alleEreignisse())
     for (const e of this.ereignisse) {
@@ -211,6 +214,36 @@ export class Lager {
 
   setzeNotiz(name: string, wert: unknown): Promise<void> {
     return this.speicher.setze(`notiz:${name}`, wert)
+  }
+
+  async starteTimer(phase: Timerlauf['phase'], minuten: number): Promise<void> {
+    await this.beendeTimer()
+    await this.setzeTimer({ phase, minuten, beginn: new Date().toISOString() })
+  }
+
+  /** Beendet den Timer und hält die bis dahin gelernte Zeit fest. */
+  async beendeTimer(): Promise<void> {
+    const t = this.timer
+    if (!t) return
+    await this.setzeTimer(undefined)
+    const zeit = gelernt(t, Date.now())
+    if (zeit) await this.melde({ art: 'lernzeit', ...zeit })
+  }
+
+  /** Hält einen abgelaufenen Timer genau einmal fest. Gibt an, ob er gerade abgelaufen ist. */
+  async pruefeTimer(): Promise<boolean> {
+    const t = this.timer
+    if (!t || t.um || Date.now() < endeVon(t)) return false
+    await this.setzeTimer({ ...t, um: true })
+    const zeit = gelernt(t, Date.now())
+    if (zeit) await this.melde({ art: 'lernzeit', ...zeit })
+    return true
+  }
+
+  private async setzeTimer(t: Timerlauf | undefined): Promise<void> {
+    this.timer = t
+    this.melden()
+    await this.setzeNotiz('timer', t)
   }
 
   exportiere(): Promise<string> {

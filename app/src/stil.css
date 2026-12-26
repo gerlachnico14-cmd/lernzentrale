@@ -34,6 +34,8 @@
   --auf-farbe: #ffffff;
 
   --rund: 12px;
+  /** Höhe der Timerzeile über allen Ansichten */
+  --oben: 0px;
   font: 17px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--tinte);
   background: var(--grund);
@@ -235,16 +237,47 @@ button:disabled {
   margin-bottom: 20px;
 }
 
+/* Lerntimer */
+:root:has(.timerleiste) {
+  --oben: 48px;
+}
+.timerleiste {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--oben);
+  background: var(--haupt);
+  color: var(--auf-haupt);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.timerleiste.um {
+  background: var(--gut);
+}
+.timerleiste span {
+  margin-right: 8px;
+}
+.timerleiste button {
+  height: 100%;
+  padding: 0 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Grundgerüst */
 .rahmen {
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--oben));
 }
 .leiste {
   position: sticky;
-  top: 0;
-  height: 100dvh;
+  top: var(--oben);
+  height: calc(100dvh - var(--oben));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -559,7 +592,7 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: 100dvh;
+  height: calc(100dvh - var(--oben));
 }
 .lernkopf {
   display: grid;
@@ -1060,7 +1093,7 @@ meter {
 }
 .gruppe > header {
   position: sticky;
-  top: 0;
+  top: var(--oben);
   z-index: 1;
   display: flex;
   justify-content: space-between;
@@ -1249,7 +1282,7 @@ input[type='checkbox'] {
 /* PDF */
 .pdf {
   position: fixed;
-  inset: 0;
+  inset: var(--oben) 0 0;
   z-index: 10;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
