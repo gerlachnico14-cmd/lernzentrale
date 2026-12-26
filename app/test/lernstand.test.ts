@@ -116,6 +116,19 @@ describe('Entwürfe und eigene Fassung', () => {
     expect(stand.hatNeuereFassung(neu)).toBe(true)
   })
 
+  it('merkt sich gelesene Skripte und die letzte eigene Erklärung', () => {
+    const stand = new Lernstand(
+      [
+        ereignis('2026-12-28T10:00:00.000Z', { art: 'erklaert', eintrag: 'rewe-a-s-001', text: 'neu', punkte: [0, 2], von: 5 }, 'tablet'),
+        ereignis('2026-12-28T09:00:00.000Z', { art: 'erklaert', eintrag: 'rewe-a-s-001', text: 'alt', punkte: [1], von: 5 }),
+        ereignis('2026-12-28T08:00:00.000Z', { art: 'gelesen', eintrag: 'rewe-a-s-001' }),
+      ],
+      klausuren,
+    )
+    expect(stand.gelesen.has('rewe-a-s-001')).toBe(true)
+    expect(stand.erklaert.get('rewe-a-s-001')).toMatchObject({ text: 'neu', punkte: [0, 2], von: 5 })
+  })
+
   it('zeigt Karten mit Tagesabstand ab Tagesbeginn als fällig', () => {
     const stand = new Lernstand([
       antwort('2026-12-28T18:00:00.000Z', 'rewe-a-k-001', 4),

@@ -1,6 +1,6 @@
 import { istFaellig, tagesbeginn, type Lernstand } from './lernstand'
 import type { Inhalte } from './inhalte'
-import { MODULE, modulVon, type Aufgabe, type Karte, type McFrage, type ModulId, type OffeneFrage, type Probeklausur } from './typen'
+import { MODULE, modulVon, type Aufgabe, type Karte, type McFrage, type ModulId, type OffeneFrage, type Probeklausur, type Skript } from './typen'
 
 // Einfacher Lernplan über alle Klausuren. Er entsteht jeden Tag neu aus dem Lernstand vom Morgen.
 // Ein verpasster Tag verteilt sich dadurch von selbst auf die übrigen Tage, und alle Geräte
@@ -36,6 +36,8 @@ export interface Plantag {
   /** Klausuren an diesem Tag */
   klausuren: ModulId[]
   wiederholungen: number
+  /** Skripte der Themen, deren erste Karten an diesem Tag kommen */
+  lesen: { modul: ModulId; thema: string; id: string; minuten: number }[]
   neu: { modul: ModulId; karten: string[] }[]
   probeklausur?: { modul: ModulId; id: string; titel: string; minuten: number }
   bloecke: Block[]
@@ -65,6 +67,8 @@ export interface Plan {
 interface ThemaRest {
   id: string
   gewicht: 1 | 2 | 3
+  /** noch nicht gelesenes Lernskript */
+  skript?: Skript
   karten: Karte[]
   /** Plantag der ersten und der letzten neuen Karte, vor heute: -1 */
   kartenAb: number
@@ -92,6 +96,8 @@ interface ModulRest {
 }
 
 const dauer = (u: Uebung): number => (u.typ === 'mc' ? DAUER.mc : (u.punkte ?? DAUER[u.typ]))
+/** Langsames Lesen mit Mitdenken: etwa 100 Wörter in der Minute */
+const lesezeit = (s: Skript): number => Math.max(3, Math.round(s.abschnitte.reduce((n, a) => n + a.text.split(/\s+/).length, 0) / 100))
 const summe = (zahlen: number[]): number => zahlen.reduce((a, b) => a + b, 0)
 const nummer = (heute: number, zeit: number): number => Math.round((tagesbeginn(new Date(zeit)) - heute) / TAG)
 
@@ -128,11 +134,16 @@ export function lernplan(
     let rest = zeit - wiederholungen * DAUER.wiederholung - (probeklausur?.minuten ?? 0)
     const neu = verteileKarten(aktiv, d, Math.floor(Math.max(0, Math.min(neuProTag, rest / DAUER.neu, zeit / 2))))
     rest -= summe(neu.map((n) => n.karten.length)) * DAUER.neu
+    const lesen = aktiv.flatMap((m) =>
+      m.themen.flatMap((t) => (t.skript && t.kartenAb === d ? [{ modul: m.id, thema: t.id, id: t.skript.id, minuten: lesezeit(t.skript) }] : [])),
+    )
+    rest -= summe(lesen.map((s) => s.minuten))
     uebungszeit.push(Math.max(0, rest))
     tage.push({
       datum: new Date(kalender.getFullYear(), kalender.getMonth(), kalender.getDate() + d),
       klausuren,
       wiederholungen,
+      lesen,
       neu,
       probeklausur,
       bloecke: [],
@@ -209,11 +220,13 @@ function sammle(inhalte: Inhalte, morgen: Lernstand, stand: Lernstand, heute: nu
         if (!morgen.klausurErgebnisse.has(e.id)) probeklausuren.push(e)
         continue
       }
+      if (e.typ === 'skript' && morgen.gelesen.has(e.id)) continue
       let t = themen.get(e.thema)
       if (!t) {
         themen.set(e.thema, (t = { id: e.thema, gewicht: inhalte.gewicht(e), karten: [], kartenAb: -1, kartenBis: -1, uebungen: [], gesamt: 0, erledigt: 0 }))
       }
-      if (e.typ === 'karte') {
+      if (e.typ === 'skript') t.skript = e
+      else if (e.typ === 'karte') {
         if (!morgen.karten.has(e.id)) t.karten.push(e)
       } else {
         t.gesamt += dauer(e)

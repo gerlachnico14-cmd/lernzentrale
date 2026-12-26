@@ -122,6 +122,7 @@ function Tag({ tag, heute }: { tag: Plantag; heute?: boolean }) {
                 <b className="farbig">Probeklausur {name(tag.probeklausur.modul)}</b>: {tag.probeklausur.titel}
               </p>
             )}
+            {tag.lesen.length > 0 && <p>Skript lesen: {tag.lesen.map((s) => inhalte.themaTitel(s.modul, s.thema)).join(', ')}</p>}
             {module.map((m) => (
               <p key={m} style={modulFarbe(m)}>
                 <b className="farbig">{name(m)}</b>:{' '}

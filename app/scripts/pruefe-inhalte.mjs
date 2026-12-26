@@ -8,7 +8,7 @@ import { leseGraph } from '../src/daten/graph.ts'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
 const MODULE = ['rewe', 'fp', 'algo', 'netze', 'wima', 'wi']
-const KENNUNG = { karte: 'k', mc: 'q', offen: 'q', aufgabe: 'a', klausur: 'p' }
+const KENNUNG = { karte: 'k', mc: 'q', offen: 'q', aufgabe: 'a', klausur: 'p', skript: 's' }
 const fehler = []
 const melde = (wo, was) => fehler.push(`${wo}: ${was}`)
 const lies = (pfad) => JSON.parse(readFileSync(join(inhalte, pfad), 'utf8'))
@@ -61,7 +61,8 @@ for (const modul of MODULE) {
       if (e.entfernt) continue
       if (!e.quellen?.length) melde(w, 'keine Quelle')
       const teile = e.typ === 'klausur' ? e.aufgaben.flatMap((a) => a.teile) : []
-      for (const q of [...(e.quellen ?? []), ...teile.flatMap((t) => t.quellen)]) {
+      const abschnitte = e.typ === 'skript' ? e.abschnitte : []
+      for (const q of [...(e.quellen ?? []), ...teile.flatMap((t) => t.quellen), ...abschnitte.flatMap((a) => a.quellen)]) {
         const datei = dateien.get(q.datei)
         if (!datei) melde(w, `Quelle ${q.datei} unbekannt`)
         else if (!(q.seite >= 1 && q.seite <= datei.seiten)) melde(w, `Seite ${q.seite} gibt es in ${q.datei} nicht`)
@@ -77,7 +78,9 @@ for (const modul of MODULE) {
                 ? [e.titel, e.frage, ...e.tipps, e.loesung]
                 : e.typ === 'klausur'
                   ? [e.titel, e.hilfsmittel, ...e.aufgaben.map((a) => a.titel), ...teile.flatMap((t) => [t.frage, t.loesung])]
-                  : (melde(w, `Typ ${e.typ} unbekannt`), [])
+                  : e.typ === 'skript'
+                    ? [...abschnitte.flatMap((a) => [a.titel, a.text, a.folie]), ...e.kernpunkte]
+                    : (melde(w, `Typ ${e.typ} unbekannt`), [])
       if (texte.some((t) => typeof t !== 'string' || !t.trim())) melde(w, 'leerer Text')
       if (e.typ === 'mc') {
         if (e.antworten.length < 3) melde(w, 'weniger als 3 Antworten')
@@ -86,6 +89,11 @@ for (const modul of MODULE) {
       }
       if (['offen', 'aufgabe'].includes(e.typ) && !e.loesungVon) melde(w, 'Lösung ohne loesungVon')
       if (e.typ === 'aufgabe' && !e.tipps.length) melde(w, 'Aufgabe ohne Tipp')
+      if (e.typ === 'skript') {
+        if (d.eintraege.some((x) => x !== e && x.typ === 'skript' && !x.entfernt)) melde(w, 'mehr als ein Skript im Thema')
+        if (!abschnitte.length || e.kernpunkte.length < 3) melde(w, 'braucht Abschnitte und mindestens 3 Kernpunkte')
+        for (const a of abschnitte) if (!a.quellen?.length) melde(w, `Abschnitt ${a.titel}: keine Quelle`)
+      }
       if (e.typ === 'klausur') {
         if (!(e.minuten > 0)) melde(w, 'minuten fehlt')
         if (new Set(teile.map((t) => t.nr)).size !== teile.length) melde(w, 'Teilnummer doppelt')
@@ -97,7 +105,7 @@ for (const modul of MODULE) {
         }
       }
       for (const t of texte) pruefeText(w, t ?? '')
-      zaehler[wo] ??= { karte: 0, mc: 0, offen: 0, aufgabe: 0, klausur: 0 }
+      zaehler[wo] ??= { karte: 0, mc: 0, offen: 0, aufgabe: 0, klausur: 0, skript: 0 }
       zaehler[wo][e.typ]++
     }
   }

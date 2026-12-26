@@ -95,7 +95,25 @@ export interface Probeklausur extends Basis {
   aufgaben: { titel: string; teile: Klausurteil[] }[]
 }
 
-export type Eintrag = Karte | McFrage | OffeneFrage | Aufgabe | Probeklausur
+export interface Abschnitt {
+  titel: string
+  text: string
+  /** Kurzfassung für die Lernfolien, Markdown */
+  folie: string
+  quellen: Quelle[]
+  /** nicht aus den Unterlagen */
+  ergaenzung?: boolean
+}
+
+/** Lernskript eines Themas. Die Folien sind die Kurzfassung derselben Abschnitte. */
+export interface Skript extends Basis {
+  typ: 'skript'
+  abschnitte: Abschnitt[]
+  /** Was in einer eigenen Erklärung des Themas vorkommen sollte */
+  kernpunkte: string[]
+}
+
+export type Eintrag = Karte | McFrage | OffeneFrage | Aufgabe | Probeklausur | Skript
 
 export interface ThemenDatei {
   format: 1
@@ -165,6 +183,8 @@ export type Aenderung = Partial<{
   erklaerung: string
   tipps: string[]
   antworten: McFrage['antworten']
+  abschnitte: Abschnitt[]
+  kernpunkte: string[]
 }>
 
 export type EreignisInhalt =
@@ -173,6 +193,9 @@ export type EreignisInhalt =
   | { art: 'aufgabe'; eintrag: string; ergebnis: Ergebnis }
   /** Abgegebene und selbst bewertete Probeklausur, Punkte je Teil */
   | { art: 'klausur'; eintrag: string; minuten: number; punkte: Record<string, number> }
+  | { art: 'gelesen'; eintrag: string }
+  /** Selbst erklärt: `punkte` sind die Nummern der genannten von `von` Kernpunkten */
+  | { art: 'erklaert'; eintrag: string; text: string; punkte: number[]; von: number }
   | { art: 'status'; eintraege: string[]; status: Status }
   | { art: 'bearbeitet'; eintrag: string; felder: Aenderung | null; basis: number }
   | { art: 'termin'; modul: ModulId; klausur: Klausur | null }

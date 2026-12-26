@@ -10,6 +10,7 @@ import { Lernen } from './seiten/Lernen'
 import { Modul } from './seiten/Modul'
 import { Plan } from './seiten/Plan'
 import { Quiz } from './seiten/Quiz'
+import { Skript, type SkriptAnsicht } from './seiten/Skript'
 import { Start } from './seiten/Start'
 import { Vorschau } from './seiten/Vorschau'
 import { AbgleichAnzeige, modulFarbe } from './teile/Kleinteile'
@@ -52,7 +53,14 @@ export function App({ update }: { update?: () => void }) {
   )
 
   let inhalt: React.ReactNode
-  if (pfad[0] === 'aufgaben' || (pfad[0] === 'klausur' && pfad[1])) {
+  if (['skript', 'folien', 'erklaeren'].includes(pfad[0])) {
+    inhalt = (
+      <>
+        {l.speicherFehler && meldungen}
+        <Skript modul={modul} thema={thema} ansicht={pfad[0] as SkriptAnsicht} />
+      </>
+    )
+  } else if (pfad[0] === 'aufgaben' || (pfad[0] === 'klausur' && pfad[1])) {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}

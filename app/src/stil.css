@@ -1177,6 +1177,104 @@ input[type='checkbox'] {
   display: none;
 }
 
+/* Lernskript, Folien, Selbst erklären */
+.umschalter {
+  display: flex;
+  gap: 4px;
+}
+.umschalter button {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--rund);
+  color: var(--leise);
+}
+.umschalter button[aria-current='true'] {
+  background: var(--farbe-zart);
+  color: var(--farbe);
+  font-weight: 600;
+}
+.lernen:has(.lesen) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.karte.lesen {
+  margin-bottom: 16px;
+  font-size: 1.06rem;
+  line-height: 1.6;
+}
+.lesen section {
+  margin-top: 36px;
+  scroll-margin-top: 16px;
+}
+.lesen section > h2 {
+  margin-bottom: 10px;
+  font-size: 1.25rem;
+  color: var(--farbe);
+}
+.lesen > h1 + p {
+  margin-top: 10px;
+}
+.verzeichnis {
+  margin-top: 14px;
+  padding-left: 1.4em;
+  list-style: decimal;
+  color: var(--leise);
+}
+.verzeichnis button {
+  min-height: 40px;
+  text-align: left;
+  color: var(--tinte);
+  text-decoration: underline;
+  text-decoration-color: var(--rand);
+  text-underline-offset: 4px;
+}
+.lesen > footer {
+  align-items: center;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rand);
+}
+.folie {
+  display: flex;
+  flex-direction: column;
+}
+.folie h1 {
+  font-size: 1.7rem;
+}
+.folie .text {
+  margin: auto 0;
+  padding: 24px 0;
+  font-size: 1.3rem;
+  line-height: 1.55;
+}
+.folie .text li + li {
+  margin-top: 0.5em;
+}
+.folien .noten {
+  align-items: center;
+}
+.folien .noten .zaehler {
+  flex: none;
+  padding: 0 14px;
+}
+.kernpunkte {
+  margin-bottom: 16px;
+}
+.kernpunkte li {
+  border-bottom: 1px solid var(--rand);
+}
+.kernpunkte label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 14px;
+  padding: 12px 0;
+}
+.kernpunkte input {
+  width: 26px;
+  height: 26px;
+  accent-color: var(--farbe);
+}
+
 /* Text der Inhalte */
 .text > * + * {
   margin-top: 0.7em;
@@ -1234,6 +1332,29 @@ input[type='checkbox'] {
 .text pre code {
   padding: 0;
   background: none;
+}
+.text blockquote {
+  margin-inline: 0;
+  padding: 12px 18px;
+  border-left: 4px solid var(--rand);
+  border-radius: 0 var(--rund) var(--rund) 0;
+  background: var(--grund);
+}
+.text blockquote > * + * {
+  margin-top: 0.6em;
+}
+.text blockquote.merke {
+  border-color: var(--farbe);
+  background: var(--farbe-zart);
+}
+.text blockquote.beispiel,
+.text blockquote.tipp {
+  border-color: var(--blau);
+  background: var(--blau-zart);
+}
+.text blockquote.achtung {
+  border-color: var(--achtung);
+  background: var(--achtung-zart);
 }
 .graph {
   display: block;

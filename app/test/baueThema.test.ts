@@ -131,3 +131,43 @@ Rechne.
     expect(() => lesen(KLAUSUR, 'rewe', 'klausur')).toThrow(/gibt es nicht/)
   })
 })
+
+describe('Schreibhilfe für Lernskripte', () => {
+  const SKRIPT = `@quelle A rewe-a
+#s 1
+## Aufbau | A2 A3
+> **Merke:** Kurz.
+
+\`\`\`text
+## kein Abschnitt
+---
+\`\`\`
+---
+- Folie
+## Eigenes Beispiel | A3 | erg
+Text
+---
+- Folie 2
+## Kernpunkte
+- Eins
+
+- Zwei
+`
+
+  it('liest Abschnitte mit Folie und Quellen und dazu die Kernpunkte', () => {
+    const [s] = lesen(SKRIPT, 'rewe', 'bilanz')
+    expect(s).toMatchObject({ id: 'rewe-bilanz-s-001', typ: 'skript', herkunft: 'unterlagen', kernpunkte: ['Eins', 'Zwei'] })
+    expect(s.quellen).toEqual([{ datei: 'rewe-a', seite: 2 }, { datei: 'rewe-a', seite: 3 }])
+    expect(s.abschnitte).toHaveLength(2)
+    expect(s.abschnitte[0]).toMatchObject({ titel: 'Aufbau', folie: '- Folie' })
+    expect(s.abschnitte[0].text).toContain('## kein Abschnitt')
+    expect(s.abschnitte[0]).not.toHaveProperty('ergaenzung')
+    expect(s.abschnitte[1]).toMatchObject({ ergaenzung: true, quellen: [{ datei: 'rewe-a', seite: 3 }] })
+  })
+
+  it('meldet fehlende Folien, Quellen und Kernpunkte', () => {
+    expect(() => lesen(SKRIPT.replace('---\n- Folie 2\n', ''), 'rewe', 'bilanz')).toThrow(/Folie/)
+    expect(() => lesen(SKRIPT.replace(' | A2 A3', ''), 'rewe', 'bilanz')).toThrow(/Quelle/)
+    expect(() => lesen(SKRIPT.replace('## Kernpunkte', '## Schluss | A2'), 'rewe', 'bilanz')).toThrow(/Kernpunkte/)
+  })
+})

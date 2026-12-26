@@ -100,7 +100,8 @@ function Themen({ id }: { id: ModulId }) {
     const teil = thema ? angenommen.filter((e) => e.thema === thema) : angenommen
     const karten = teil.filter((e): e is Karte => e.typ === 'karte')
     const aufgaben = teil.filter((e) => e.typ === 'aufgabe').length
-    const fragen = teil.length - karten.length - aufgaben
+    const fragen = teil.filter((e) => e.typ === 'mc' || e.typ === 'offen').length
+    const skript = thema ? teil.find((e) => e.typ === 'skript') : undefined
     const liste = lernliste(karten, stand, jetzt)
     const videos = thema ? inhalte.videos(id, thema) : []
     const zusatz = thema ? `&thema=${encodeURIComponent(thema)}` : ''
@@ -110,8 +111,14 @@ function Themen({ id }: { id: ModulId }) {
           <strong>{titel}</strong>
           <small>
             {liste.faellig.length} fällig · {liste.neu.length} neu · {karten.length} Karten
+            {skript && stand.gelesen.has(skript.id) && ' · Skript gelesen'}
           </small>
         </span>
+        {skript && (
+          <button className="knopf" onClick={() => gehe(`/skript?modul=${id}${zusatz}`)}>
+            Skript
+          </button>
+        )}
         <button className="knopf farbig" disabled={karten.length === 0} onClick={() => gehe(`/lernen?modul=${id}${zusatz}`)}>
           Karten
         </button>

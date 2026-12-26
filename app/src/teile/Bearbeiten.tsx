@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { lager, useLager } from '../daten/lager'
-import type { Aenderung, Eintrag, McFrage } from '../daten/typen'
+import type { Abschnitt, Aenderung, Eintrag, McFrage } from '../daten/typen'
 
 /** Eintrag selbst ändern. Die eigene Fassung geht danach immer vor. */
 export function Bearbeiten({ eintrag, fertig }: { eintrag: Eintrag; fertig: () => void }) {
@@ -23,7 +23,9 @@ export function Bearbeiten({ eintrag, fertig }: { eintrag: Eintrag; fertig: () =
             ? { frage: f.frage, tipps: f.tipps, loesung: f.loesung }
             : f.typ === 'offen'
               ? { frage: f.frage, loesung: f.loesung, erklaerung: f.erklaerung ?? '' }
-              : {}
+              : f.typ === 'skript'
+                ? { abschnitte: f.abschnitte, kernpunkte: f.kernpunkte.map((k) => k.trim()).filter(Boolean) }
+                : {}
     await lager.melde({ art: 'bearbeitet', eintrag: eintrag.id, felder, basis: eintrag.version })
     fertig()
   }
@@ -44,7 +46,22 @@ export function Bearbeiten({ eintrag, fertig }: { eintrag: Eintrag; fertig: () =
           <Feld titel="Rückseite" wert={f.hinten} setze={(hinten) => setze({ hinten })} />
         </>
       )}
-      {f.typ !== 'karte' && f.typ !== 'klausur' && <Feld titel="Frage" wert={f.frage} setze={(frage) => setze({ frage })} />}
+      {f.typ === 'skript' && (
+        <>
+          {f.abschnitte.map((a, i) => {
+            const aendere = (neu: Partial<Abschnitt>) => setze({ abschnitte: f.abschnitte.map((x, j) => (i === j ? { ...x, ...neu } : x)) })
+            return (
+              <fieldset key={i} className="feld">
+                <legend>{a.titel}</legend>
+                <Feld titel="Text" wert={a.text} setze={(text) => aendere({ text })} />
+                <Feld titel="Folie" wert={a.folie} setze={(folie) => aendere({ folie })} />
+              </fieldset>
+            )
+          })}
+          <Feld titel="Kernpunkte, einer je Zeile" wert={f.kernpunkte.join('\n')} setze={(t) => setze({ kernpunkte: t.split('\n') })} />
+        </>
+      )}
+      {(f.typ === 'mc' || f.typ === 'offen' || f.typ === 'aufgabe') && <Feld titel="Frage" wert={f.frage} setze={(frage) => setze({ frage })} />}
       {f.typ === 'mc' && <Antworten frage={f} setze={(antworten) => setze({ antworten })} />}
       {f.typ === 'aufgabe' &&
         f.tipps.map((t, i) => (

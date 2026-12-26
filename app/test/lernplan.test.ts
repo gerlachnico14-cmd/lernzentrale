@@ -150,6 +150,26 @@ describe('Lernplan', () => {
     expect(geplant + rewe.kartenOffen).toBe(rewe.karten)
   })
 
+  it('legt das Skript auf den Tag der ersten neuen Karten, bis es gelesen ist', () => {
+    const skript: Eintrag = {
+      id: 'rewe-wichtig-s-001', typ: 'skript', thema: 'wichtig', version: 1, quellen: [], herkunft: 'unterlagen', kernpunkte: [],
+      abschnitte: [{ titel: 'T', text: 'wort '.repeat(600), folie: '', quellen: [] }],
+    }
+    inhalte.eintraege.push(skript)
+    try {
+      const frei = ereignis(new Date(2026, 11, 20), { art: 'status', eintraege: [skript.id], status: 'angenommen' })
+      const mit = plane([frei])
+      const tag = mit.tage.findIndex((t) => t.neu.some((n) => n.karten.some((k) => k.startsWith('rewe-wichtig-'))))
+      expect(mit.tage.flatMap((t, d) => t.lesen.map((s) => [d, s.id, s.minuten]))).toEqual([[tag, skript.id, 6]])
+      for (const t of mit.tage) if (!t.probeklausur) expect(t.minuten).toBeLessThanOrEqual(165)
+      const gelesen = plane([frei, ereignis(new Date(2026, 11, 27), { art: 'gelesen', eintrag: skript.id })])
+      expect(gelesen.tage.flatMap((t) => t.lesen)).toEqual([])
+      expect(plane().tage.flatMap((t) => t.lesen)).toEqual([])
+    } finally {
+      inhalte.eintraege.pop()
+    }
+  })
+
   it('ist leer ohne kommende Klausur', () => {
     expect(plane([], new Date(2027, 1, 20)).tage).toEqual([])
   })

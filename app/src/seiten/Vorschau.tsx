@@ -125,6 +125,21 @@ function Inhalt({ eintrag: e }: { eintrag: Eintrag }) {
       </div>
     )
   }
+  if (e.typ === 'skript') {
+    return (
+      <div className="aufgabe">
+        <p className="art">Lernskript</p>
+        <strong>{e.abschnitte.map((a) => a.titel).join(' · ')}</strong>
+        <details>
+          <summary>Ganzes Skript und {e.kernpunkte.length} Kernpunkte</summary>
+          {e.abschnitte.map((a, i) => (
+            <Text key={i}>{`### ${a.titel}\n\n${a.text}`}</Text>
+          ))}
+          <Text>{`### Kernpunkte\n\n${e.kernpunkte.map((k) => `- ${k}`).join('\n')}`}</Text>
+        </details>
+      </div>
+    )
+  }
   if (e.typ === 'aufgabe') {
     return (
       <div className="aufgabe">

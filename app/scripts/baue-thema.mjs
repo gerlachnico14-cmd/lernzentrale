@@ -41,6 +41,15 @@
 //   Lösung
 //   #t 1b = rewe-bilanz-q-005 | p6   übernimmt Frage, Lösung, Quellen und Thema eines vorhandenen Eintrags
 //
+// Lernskripte dürfen in einer eigenen Datei stehen (arbeitsdaten/skripte/<modul>/<thema>.md):
+//   #s 1
+//   ## Titel des Abschnitts | A13 A14 | erg    erg = Ergänzung, nicht aus den Unterlagen
+//   Text, Kästen als > **Merke:** … oder > **Beispiel:** …
+//   ---
+//   Kurzfassung für die Folie
+//   ## Kernpunkte                              letzter Abschnitt, ein Punkt je Zeile
+//   - Punkt
+//
 // Die Nummern stehen im Text und werden nie neu vergeben. Was in der App-Datei steht, aber nicht im Text,
 // bleibt unverändert. Geänderte Einträge bekommen eine höhere version.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -48,11 +57,11 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const inhalte = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'inhalte')
-const KOPF = /^#(k|mc|o|a|p) (\d+) \| ([^|]+?)(?: \| (.+))?$/
+const KOPF = /^#(?:(k|mc|o|a|p) (\d+) \| ([^|]+?)(?: \| (.+))?|(s) (\d+))$/
 const HERKUNFT = /^Klausur (?:SoSe|WiSe|WS|SS) \d[\d/]*(?:, Aufgabe \d[\w.]*?(?: und \d\w*)?)?(?: \([^)]*\))?\.\s+/
 const TEIL = /^#t ([\w.]+)(?: = (\S+))?(?: \| ([^|]+?))?(?: \| (.+))?$/
-const TYP = { k: 'karte', mc: 'mc', o: 'offen', a: 'aufgabe', p: 'klausur' }
-const KENNUNG = { k: 'k', mc: 'q', o: 'q', a: 'a', p: 'p' }
+const TYP = { k: 'karte', mc: 'mc', o: 'offen', a: 'aufgabe', p: 'klausur', s: 'skript' }
+const KENNUNG = { k: 'k', mc: 'q', o: 'q', a: 'a', p: 'p', s: 's' }
 
 /**
  * @param {(id: string) => any} [vorhanden] sucht einen vorhandenen Eintrag, nur für Probeklausuren nötig
@@ -70,7 +79,7 @@ export function lesen(text, modul, thema, vorhanden = () => undefined) {
       continue
     }
     const kopf = !code && KOPF.exec(zeile)
-    if (kopf) bloecke.push({ art: kopf[1], nr: Number(kopf[2]), quellen: kopf[3], marken: (kopf[4] ?? '').split(/\s+/).filter(Boolean), zeilen: [] })
+    if (kopf) bloecke.push({ art: kopf[1] ?? kopf[5], nr: Number(kopf[2] ?? kopf[6]), quellen: kopf[3], marken: (kopf[4] ?? '').split(/\s+/).filter(Boolean), zeilen: [] })
     else if (bloecke.length) bloecke.at(-1).zeilen.push(zeile)
     else if (zeile.trim()) throw new Error(`${thema}: Text vor dem ersten Eintrag: ${zeile}`)
   }
@@ -88,6 +97,7 @@ export function lesen(text, modul, thema, vorhanden = () => undefined) {
   return bloecke.map((b) => {
     const wo = `${thema} #${b.art} ${b.nr}`
     const id = `${modul}-${thema}-${KENNUNG[b.art]}-${String(b.nr).padStart(3, '0')}`
+    if (b.art === 's') return { id, typ: 'skript', thema, version: 1, herkunft: 'unterlagen', ...skript(b.zeilen, wo, quellenVon) }
     const quellen = quellenVon(b.quellen, wo)
     const punkte = punkteVon(b.marken)
     const unbekannt = b.marken.find((m) => !/^(off|erg|p[\d.]+)$/.test(m))
@@ -114,6 +124,32 @@ export function lesen(text, modul, thema, vorhanden = () => undefined) {
     if (b.art === 'k') return { ...basis, vorne: teile[0], hinten: teile[1] }
     return { ...basis, frage: teile[0], loesung: teile[1], ...(teile[2] && { erklaerung: teile[2] }), ...(punkte && { punkte }) }
   })
+}
+
+function skript(zeilen, wo, quellenVon) {
+  const teile = []
+  let code = false
+  for (const z of zeilen) {
+    if (z.startsWith('```')) code = !code
+    if (!code && z.startsWith('## ')) teile.push({ kopf: z.slice(3).split(' | ').map((x) => x.trim()), zeilen: [] })
+    else if (teile.length) teile.at(-1).zeilen.push(z)
+    else if (z.trim()) throw new Error(`${wo}: Text vor dem ersten Abschnitt: ${z}`)
+  }
+  const ende = teile.pop()
+  if (ende?.kopf[0] !== 'Kernpunkte' || !teile.length) throw new Error(`${wo}: braucht Abschnitte und am Ende ## Kernpunkte`)
+  const kernpunkte = ende.zeilen.filter((z) => z.trim()).map((z) => {
+    if (!z.startsWith('- ')) throw new Error(`${wo}: Kernpunkt ohne Spiegelstrich: ${z}`)
+    return z.slice(2).trim()
+  })
+  const abschnitte = teile.map(({ kopf: [titel, quellen, marke], zeilen }) => {
+    const texte = trenne(zeilen)
+    if (!quellen) throw new Error(`${wo}, ${titel}: Quelle fehlt`)
+    if (marke && marke !== 'erg') throw new Error(`${wo}, ${titel}: unbekannte Angabe ${marke}`)
+    if (texte.length !== 2 || texte.some((t) => !t)) throw new Error(`${wo}, ${titel}: braucht Text und Folie, getrennt durch ---`)
+    return { titel, text: texte[0], folie: texte[1], quellen: quellenVon(quellen, wo), ...(marke && { ergaenzung: true }) }
+  })
+  const quellen = [...new Map(abschnitte.flatMap((a) => a.quellen).map((q) => [`${q.datei} ${q.seite}`, q])).values()]
+  return { quellen, abschnitte, kernpunkte }
 }
 
 function klausur(zeilen, wo, { quellenVon, punkteVon, vorhanden }) {
@@ -242,6 +278,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     mkdirSync(dirname(ziel), { recursive: true })
     writeFileSync(ziel, JSON.stringify({ format: 1, modul, thema, eintraege }, null, 1) + '\n')
     const n = (typ) => eintraege.filter((e) => e.typ === typ && !e.entfernt).length
-    console.log(`${modul}/${thema}: ${n('karte')} Karten, ${n('mc')} MC, ${n('offen')} offen, ${n('aufgabe')} Aufgaben, ${n('klausur')} Klausuren`)
+    console.log(`${modul}/${thema}: ${n('karte')} Karten, ${n('mc')} MC, ${n('offen')} offen, ${n('aufgabe')} Aufgaben, ${n('klausur')} Klausuren, ${n('skript')} Skript`)
   }
 }

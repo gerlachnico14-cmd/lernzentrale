@@ -91,7 +91,7 @@ export function Uebungsplan({ titel }: { titel?: string }) {
   const l = useLager()
   const jetzt = new Date()
   const heute = lager.plan(jetzt).tage[0]
-  if (!heute || (heute.bloecke.length === 0 && !heute.probeklausur)) return null
+  if (!heute || (heute.bloecke.length === 0 && heute.lesen.length === 0 && !heute.probeklausur)) return null
   const name = (id: ModulId) => MODULE.find((m) => m.id === id)!.name
   const probe = heute.probeklausur
   const probeFertig = probe && (l.stand.klausurErgebnisse.get(probe.id) ?? []).some((e) => heuteErledigt(e.zeit, jetzt))
@@ -121,6 +121,23 @@ export function Uebungsplan({ titel }: { titel?: string }) {
             )}
           </li>
         )}
+        {heute.lesen.map((s) => (
+          <li key={s.id} style={modulFarbe(s.modul)} className={l.stand.gelesen.has(s.id) ? 'fertig' : undefined}>
+            <span className="titel">
+              <strong>{l.inhalte.themaTitel(s.modul, s.thema)}</strong>
+              <small>
+                {name(s.modul)} · neues Thema, Skript ca. {s.minuten} Min.
+              </small>
+            </span>
+            {l.stand.gelesen.has(s.id) ? (
+              <span className="erledigt">Gelesen</span>
+            ) : (
+              <button className="knopf" onClick={() => gehe(`/skript?modul=${s.modul}&thema=${encodeURIComponent(s.thema)}`)}>
+                Lesen
+              </button>
+            )}
+          </li>
+        ))}
         {heute.bloecke.map((b) => {
           const { fragen, aufgaben } = blockStand(b, l.stand, jetzt)
           const ziel = `modul=${b.modul}&thema=${encodeURIComponent(b.thema)}`

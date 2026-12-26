@@ -72,6 +72,10 @@ export class Lernstand {
   aufgaben = new Map<string, { ergebnis: Ergebnis; zeit: string }>()
   /** alle Versuche je Probeklausur, älteste zuerst */
   klausurErgebnisse = new Map<string, KlausurErgebnis[]>()
+  /** gelesene Lernskripte mit Zeit */
+  gelesen = new Map<string, string>()
+  /** letzte eigene Erklärung je Lernskript */
+  erklaert = new Map<string, { zeit: string; text: string; punkte: number[]; von: number }>()
   /** erste Bewertung je Karte, für die Tagesgrenze neuer Karten */
   ersteAntwort = new Map<string, string>()
   klausuren: Klausuren
@@ -132,6 +136,14 @@ export class Lernstand {
       case 'klausur': {
         const { zeit, minuten, punkte } = e
         this.klausurErgebnisse.set(e.eintrag, [...(this.klausurErgebnisse.get(e.eintrag) ?? []), { zeit, minuten, punkte }])
+        break
+      }
+      case 'gelesen':
+        this.gelesen.set(e.eintrag, e.zeit)
+        break
+      case 'erklaert': {
+        const { zeit, text, punkte, von } = e
+        this.erklaert.set(e.eintrag, { zeit, text, punkte, von })
         break
       }
       case 'status':
