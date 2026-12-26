@@ -1,8 +1,10 @@
-import { LERNZEIT, tagName, type Ausblick, type Plantag } from '../daten/lernplan'
+import { useState } from 'react'
+import { kalender, LERNBEGINN } from '../daten/kalender'
+import { LERNZEIT, tagName, type Ausblick, type Plan as Lernplan, type Plantag } from '../daten/lernplan'
 import { lager, useLager } from '../daten/lager'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
-import { Leer, modulFarbe, Zahlfeld } from '../teile/Kleinteile'
+import { Leer, legeAb, modulFarbe, Zahlfeld } from '../teile/Kleinteile'
 import { Uebungsplan } from './Start'
 
 const name = (id: ModulId) => MODULE.find((m) => m.id === id)!.name
@@ -67,7 +69,44 @@ export function Plan() {
           ))}
         </ol>
       </section>
+
+      <Erinnerungen plan={plan} />
     </div>
+  )
+}
+
+function Erinnerungen({ plan }: { plan: Lernplan }) {
+  const l = useLager()
+  const uhrzeit = l.einstellung('lernbeginn', LERNBEGINN)
+  const [fertig, setFertig] = useState(false)
+  return (
+    <section className="erinnerungen">
+      <h2>Erinnerungen</h2>
+      <p className="gedaempft">
+        Die App kann dich nicht von selbst zu einer festen Uhrzeit erinnern, dein Kalender schon. Die Datei enthält alle geplanten Lerntage und die
+        Klausuren mit Erinnerung. Importiere sie in einen eigenen Kalender. Ändert sich der Plan, löschst du ihn und importierst neu.
+      </p>
+      <div className="nebeneinander">
+        <label className="feld schmal">
+          <span>Lernbeginn</span>
+          <input
+            type="time"
+            value={uhrzeit}
+            onChange={(e) => e.target.value && void l.melde({ art: 'einstellung', name: 'lernbeginn', wert: e.target.value })}
+          />
+        </label>
+        <button
+          className="knopf"
+          onClick={() => {
+            legeAb('lernzentrale.ics', kalender(plan, l.stand.klausuren, uhrzeit, new Date(), location.origin + location.pathname), 'text/calendar')
+            setFertig(true)
+          }}
+        >
+          Kalenderdatei laden
+        </button>
+      </div>
+      {fertig && <p className="hinweis gut">Die Datei „lernzentrale.ics“ liegt bei deinen Downloads. Öffne sie mit deinem Kalender.</p>}
+    </section>
   )
 }
 

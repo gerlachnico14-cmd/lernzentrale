@@ -452,6 +452,12 @@ button:disabled {
   font: inherit;
   font-size: 0.9rem;
 }
+.erinnerungen > * + * {
+  margin-top: 12px;
+}
+.erinnerungen .nebeneinander {
+  align-items: end;
+}
 .nebeneinander {
   display: flex;
   flex-wrap: wrap;

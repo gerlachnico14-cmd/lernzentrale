@@ -3,7 +3,7 @@ import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
 import { LERNZEIT } from '../daten/lernplan'
 import { TIMER_LERNEN, TIMER_PAUSE } from '../daten/timer'
 import { MODULE, type Klausur, type ModulId } from '../daten/typen'
-import { modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
+import { legeAb, modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
 
 export function Einstellungen() {
   return (
@@ -256,12 +256,7 @@ function Backup() {
   const [meldung, setMeldung] = useState<{ gut: boolean; text: string }>()
 
   async function exportiere() {
-    const url = URL.createObjectURL(new Blob([await lager.exportiere()], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `lernzentrale-${new Date().toLocaleDateString('sv-SE')}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    legeAb(`lernzentrale-${new Date().toLocaleDateString('sv-SE')}.json`, await lager.exportiere(), 'application/json')
     setMeldung({ gut: true, text: 'Backup erstellt. Es liegt bei deinen Downloads.' })
   }
 

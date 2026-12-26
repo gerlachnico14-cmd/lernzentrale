@@ -123,6 +123,16 @@ export function Rueckfrage(p: { titel: string; ja: string; nein: string; tue: ()
   )
 }
 
+/** Legt eine Datei bei den Downloads ab. */
+export function legeAb(name: string, inhalt: string, typ: string): void {
+  const url = URL.createObjectURL(new Blob([inhalt], { type: typ }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /** Zahl, die als Einstellung auf allen Geräten gilt. Gespeichert wird beim Verlassen des Feldes. */
 export function Zahlfeld({ titel, name, vorgabe, von, bis }: { titel: string; name: string; vorgabe: number; von: number; bis: number }) {
   const l = useLager()
