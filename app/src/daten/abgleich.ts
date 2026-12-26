@@ -31,8 +31,9 @@ export async function gleicheAb(u: Umgebung): Promise<Ergebnis> {
   const fehlerhaft: string[] = []
 
   const inhalteGeaendert = await holeInhalte(u, verzeichnis, fehlerhaft)
-  const neueEreignisse = await holeLernstand(u, verzeichnis, fehlerhaft)
-  neueEreignisse.push(...(await sende(u, verzeichnis, zweig, fehlerhaft)))
+  const nachzusenden = new Set<string>()
+  const neueEreignisse = await holeLernstand(u, verzeichnis, fehlerhaft, nachzusenden)
+  neueEreignisse.push(...(await sende(u, verzeichnis, zweig, fehlerhaft, nachzusenden)))
 
   await u.speicher.setze('verzeichnis', Object.fromEntries(verzeichnis))
   await u.speicher.setze('letzterAbgleich', new Date().toISOString())
@@ -63,7 +64,12 @@ async function holeInhalte(u: Umgebung, verzeichnis: Verzeichnis, fehlerhaft: st
   return geaendert
 }
 
-async function holeLernstand(u: Umgebung, verzeichnis: Verzeichnis, fehlerhaft: string[]): Promise<Ereignis[]> {
+async function holeLernstand(
+  u: Umgebung,
+  verzeichnis: Verzeichnis,
+  fehlerhaft: string[],
+  nachzusenden: Set<string>,
+): Promise<Ereignis[]> {
   const gelesen = (await u.speicher.lies<Record<string, string>>('gelesen')) ?? {}
   const zuHolen = [...verzeichnis].filter(([pfad, sha]) => LERNSTAND.test(pfad) && gelesen[pfad] !== sha)
   const neu: Ereignis[] = []
@@ -73,6 +79,8 @@ async function holeLernstand(u: Umgebung, verzeichnis: Verzeichnis, fehlerhaft: 
     const { ereignisse, defekt } = liesZeilen(await u.github.ladeText(sha))
     if (defekt) fehlerhaft.push(pfad)
     neu.push(...(await u.speicher.uebernimm(ereignisse, geraet === u.geraet ? datei : undefined)))
+    // Im Repository liegt ein älterer Stand der eigenen Datei: beim Senden ergänzen.
+    if (geraet === u.geraet && ereignisse.length < (await u.speicher.inAblage(datei)).length) nachzusenden.add(datei)
     gelesen[pfad] = sha
   })
 
@@ -81,12 +89,24 @@ async function holeLernstand(u: Umgebung, verzeichnis: Verzeichnis, fehlerhaft: 
   return neu
 }
 
-async function sende(u: Umgebung, verzeichnis: Verzeichnis, zweig: string, fehlerhaft: string[]): Promise<Ereignis[]> {
+async function sende(
+  u: Umgebung,
+  verzeichnis: Verzeichnis,
+  zweig: string,
+  fehlerhaft: string[],
+  nachzusenden: Set<string>,
+): Promise<Ereignis[]> {
   const warte = u.warte ?? schlafe
   const zufall = u.zufall ?? Math.random
   const nachgeladen: Ereignis[] = []
 
-  for (const ablage of Object.keys(await u.speicher.offene())) {
+  for (const ablage of Object.keys(await u.speicher.offene())) nachzusenden.add(ablage)
+  // Fehlt eine eigene Datei, wurde das Repository neu angelegt: alles noch einmal hochladen.
+  for (const ablage of await u.speicher.eigeneAblagen()) {
+    if (!verzeichnis.has(`lernstand/${u.geraet}/${ablage}`)) nachzusenden.add(ablage)
+  }
+
+  for (const ablage of nachzusenden) {
     const pfad = `lernstand/${u.geraet}/${ablage}`
     for (let versuch = 1; ; versuch++) {
       const anzahl = (await u.speicher.offene())[ablage] ?? 0
@@ -105,7 +125,7 @@ async function sende(u: Umgebung, verzeichnis: Verzeichnis, zweig: string, fehle
         const frisch = await u.github.verzeichnis(zweig)
         verzeichnis.clear()
         for (const [p, s] of frisch) verzeichnis.set(p, s)
-        nachgeladen.push(...(await holeLernstand(u, verzeichnis, fehlerhaft)))
+        nachgeladen.push(...(await holeLernstand(u, verzeichnis, fehlerhaft, nachzusenden)))
       }
     }
   }

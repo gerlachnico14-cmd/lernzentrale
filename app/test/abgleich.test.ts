@@ -136,6 +136,43 @@ describe('Abgleich zwischen Geräten', () => {
     expect(github.text(`lernstand/${pc.id}/2026-12-28.jsonl`)?.trim().split('\n')).toHaveLength(2)
   })
 
+  it('lädt den ganzen Lernstand wieder hoch, wenn das Repository neu angelegt wurde', async () => {
+    const pc = await geraet('pc')
+    const tablet = await geraet('tablet')
+    await pc.lerne('rewe-a-k-001', 3, '2026-12-28T09:00:00.000Z')
+    await pc.lerne('rewe-a-k-002', 3, '2026-12-29T09:00:00.000Z')
+    await tablet.lerne('rewe-a-k-001', 1, '2026-12-29T10:00:00.000Z')
+    for (const g of [pc, tablet, pc]) await g.abgleich()
+
+    github = new FakeGithub()
+    github.lege('module.json', { klausuren: {} })
+    for (const g of [pc, tablet]) await g.abgleich()
+
+    const neu = await geraet('neu')
+    await neu.abgleich()
+    expect(await neu.stand()).toEqual(await pc.stand())
+    expect(await neu.speicher.alleEreignisse()).toHaveLength(3)
+  })
+
+  it('ergänzt die eigene Datei, wenn im Repository ein älterer Stand liegt', async () => {
+    const pc = await geraet('pc')
+    const pfad = `lernstand/${pc.id}/2026-12-28.jsonl`
+    await pc.lerne('rewe-a-k-001', 3, '2026-12-28T09:00:00.000Z')
+    await pc.abgleich()
+    const alt = github.text(pfad)!
+    await pc.lerne('rewe-a-k-002', 3, '2026-12-28T09:01:00.000Z')
+    await pc.abgleich()
+
+    github.lege(pfad, alt)
+    await pc.abgleich()
+    expect(github.text(pfad)?.trim().split('\n')).toHaveLength(2)
+
+    const schreiben = () => github.anfragen.filter((a) => a.startsWith('PUT')).length
+    const vorher = schreiben()
+    await pc.abgleich()
+    expect(schreiben()).toBe(vorher)
+  })
+
   it('meldet einen abgelaufenen Schlüssel und behält den Lernstand', async () => {
     const pc = await geraet('pc', 'abgelaufen')
     await pc.lerne('rewe-a-k-001', 3, '2026-12-28T09:00:00.000Z')

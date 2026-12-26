@@ -97,6 +97,17 @@ export class Speicher {
     return (await this.db.getAllFromIndex('ereignisse', 'ablage', ablage)).map((s) => s.e)
   }
 
+  /** Namen aller eigenen Dateien, auch der längst hochgeladenen. */
+  async eigeneAblagen(): Promise<string[]> {
+    const namen: string[] = []
+    let zeiger = await this.db.transaction('ereignisse').store.index('ablage').openKeyCursor(null, 'nextunique')
+    while (zeiger) {
+      namen.push(zeiger.key)
+      zeiger = await zeiger.continue()
+    }
+    return namen
+  }
+
   /** Dateien mit noch nicht hochgeladenen Ereignissen und deren Anzahl. */
   async offene(): Promise<Record<string, number>> {
     return (await this.lies<Record<string, number>>('offen')) ?? {}
