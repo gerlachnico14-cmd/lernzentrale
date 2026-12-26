@@ -13,12 +13,17 @@ export function Quellen({ eintrag }: { eintrag: { quellen: Quelle[]; herkunft?: 
   const { inhalte } = useLager()
   return (
     <div className="quellen">
-      {eintrag.quellen.map((q) => (
-        <button key={`${q.datei}-${q.seite}`} className="quelle" onClick={() => oeffnePdf(q.datei, q.seite)}>
-          {inhalte.dateien.get(q.datei)?.name ?? q.datei}, S. {q.seite}
-          {q.folie && q.folie !== String(q.seite) && ` (Folie ${q.folie})`}
-        </button>
-      ))}
+      {eintrag.quellen.map((q, i) => {
+        const name = inhalte.dateien.get(q.datei)?.name ?? q.datei
+        const seite = `S. ${q.seite}${q.folie && q.folie !== String(q.seite) ? ` (Folie ${q.folie})` : ''}`
+        // Weitere Seiten derselben Datei brauchen den Namen nicht noch einmal.
+        const gleicheDatei = eintrag.quellen[i - 1]?.datei === q.datei
+        return (
+          <button key={`${q.datei}-${q.seite}`} className="quelle" aria-label={`${name}, ${seite}`} onClick={() => oeffnePdf(q.datei, q.seite)}>
+            {gleicheDatei ? seite : `${name}, ${seite}`}
+          </button>
+        )
+      })}
       {eintrag.herkunft === 'ergaenzung' && <span className="marke ergaenzung">Ergänzung, nicht aus den Unterlagen</span>}
       {eintrag.loesungVon === 'claude' && <span className="marke">Lösung von Claude erstellt</span>}
       {eintrag.loesungVon === 'offiziell' && <span className="marke">Offizielle Lösung</span>}
