@@ -1210,6 +1210,9 @@ input[type='checkbox'] {
   font-size: 1.25rem;
   color: var(--farbe);
 }
+.lesen section > .text + .quellen {
+  margin-top: 16px;
+}
 .lesen > h1 + p {
   margin-top: 10px;
 }
