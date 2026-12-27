@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { lager, useLager } from '../daten/lager'
-import { LERNZEIT } from '../daten/lernplan'
 import { themaSchluessel, type Statistik as Werte, type ThemaStand } from '../daten/statistik'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
@@ -77,11 +76,9 @@ export function Statistik() {
 
 /** Säulen der letzten zwei Wochen. Antippen, Überfahren oder Ansteuern zeigt den genauen Wert darüber. */
 function Lernzeit({ tage }: { tage: Werte['tage'] }) {
-  const l = useLager()
-  const ziel = l.einstellung('lernzeit', LERNZEIT)
   const [gewaehlt, setGewaehlt] = useState(tage.length - 1)
   const t = tage[gewaehlt]
-  const hoch = Math.max(ziel, ...tage.map((x) => x.minuten))
+  const hoch = Math.max(60, ...tage.map((x) => x.minuten))
   // Achse endet auf einer runden Zahl und hat höchstens fünf Linien.
   const schritt = [15, 30, 60, 120, 240, 480].find((n) => hoch / n <= 4) ?? 480
   const oben = Math.ceil((hoch * 1.05) / schritt) * schritt
@@ -98,9 +95,6 @@ function Lernzeit({ tage }: { tage: Werte['tage'] }) {
             {n}
           </span>
         ))}
-        <span className="linie ziel" style={{ bottom: `${(ziel / oben) * 100}%` }} aria-hidden>
-          <span>Ziel {ziel} Min.</span>
-        </span>
         <ol>
           {tage.map((x, i) => (
             <li key={x.datum.getTime()}>

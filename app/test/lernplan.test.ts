@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Inhalte } from '../src/daten/inhalte'
-import { blockStand, lernplan, tagName, type Plan } from '../src/daten/lernplan'
+import { blockStand, geplanteKarten, lernplan, offeneSchritte, tagName, type Plan } from '../src/daten/lernplan'
 import { Lernstand } from '../src/daten/lernstand'
 import type { Eintrag, Ereignis, EreignisInhalt } from '../src/daten/typen'
 
@@ -28,23 +28,41 @@ const probe = (modul: string, n: number): Eintrag => ({
 })
 
 const MODULE = ['rewe', 'fp', 'wima', 'wi'] as const
+/** Je Modul sechs Themen: eins selten, eins wichtig und sehr groß, vier übliche */
+const THEMEN = [
+  { id: 'a', gewicht: 3, inhalt: [20, 10, 2] },
+  { id: 'b', gewicht: 2, inhalt: [15, 8, 1] },
+  { id: 'selten', gewicht: 1, inhalt: [10, 5, 0] },
+  { id: 'gross', gewicht: 3, inhalt: [20, 20, 8] },
+  { id: 'c', gewicht: 2, inhalt: [15, 8, 1] },
+  { id: 'd', gewicht: 3, inhalt: [20, 10, 1] },
+]
+const skript = (modul: string, id: string): Eintrag => ({
+  id: `${modul}-${id}-s-001`, typ: 'skript', thema: id, version: 1, quellen: [], herkunft: 'unterlagen', kernpunkte: [], abschnitte: [{ titel: 'T', text: 'wort '.repeat(600), folie: '', quellen: [] }],
+})
 const inhalte = new Inhalte([
-  ...MODULE.map((m) => ({ sha: '', pfad: `${m}/themen.json`, daten: { modul: m, themen: [{ id: 'selten', titel: 'S', gewicht: 1 }, { id: 'wichtig', titel: 'W', gewicht: 3 }] } })),
+  ...MODULE.map((m) => ({ sha: '', pfad: `${m}/themen.json`, daten: { modul: m, themen: THEMEN.map(({ id, gewicht }) => ({ id, titel: id, gewicht })) } })),
   ...MODULE.flatMap((m) => [
-    { sha: '', pfad: `${m}/selten.json`, daten: { format: 1, modul: m, thema: 'selten', eintraege: thema(m, 'selten', 20, 10, 1) } },
-    { sha: '', pfad: `${m}/wichtig.json`, daten: { format: 1, modul: m, thema: 'wichtig', eintraege: thema(m, 'wichtig', 60, 20, 4) } },
+    ...THEMEN.map(({ id, inhalt: [k, q, a] }) => ({ sha: '', pfad: `${m}/${id}.json`, daten: { format: 1, modul: m, thema: id, eintraege: [...thema(m, id, k, q, a), skript(m, id)] } })),
     { sha: '', pfad: `${m}/klausur.json`, daten: { format: 1, modul: m, thema: 'klausur', eintraege: [probe(m, 1), probe(m, 2), probe(m, 3)] } },
   ]),
 ])
 const annahme = ereignis(new Date(2026, 11, 20), { art: 'status', eintraege: inhalte.eintraege.map((e) => e.id), status: 'angenommen' })
+const KLAUSURTAG = { rewe: 18, fp: 19, wima: 27, wi: 27 } as Record<string, number>
 
-function plane(ereignisse: Ereignis[] = [], jetzt = JETZT, einstellung?: Parameters<typeof lernplan>[4]): Plan {
+const staende = (ereignisse: Ereignis[], jetzt: Date) => {
   const alle = [annahme, ...ereignisse]
   const mitternacht = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate()).toISOString()
-  const morgen = new Lernstand(alle.filter((e) => e.zeit < mitternacht), klausuren)
-  return lernplan(inhalte, morgen, new Lernstand(alle, klausuren), jetzt, einstellung)
+  return { morgen: new Lernstand(alle.filter((e) => e.zeit < mitternacht), klausuren), stand: new Lernstand(alle, klausuren) }
 }
-const karten = (p: Plan, tag: number) => p.tage[tag].neu.flatMap((n) => n.karten)
+function plane(ereignisse: Ereignis[] = [], jetzt = JETZT, vorgaben?: Parameters<typeof lernplan>[4]): Plan {
+  const { morgen, stand } = staende(ereignisse, jetzt)
+  return lernplan(inhalte, morgen, stand, jetzt, vorgaben)
+}
+const bloecke = (p: Plan) => p.tage.flatMap((t, tag) => t.module.flatMap((m) => m.themen.map((b) => ({ ...b, tag }))))
+const module = (p: Plan, tag: number) => p.tage[tag].module.map((m) => m.modul)
+const proben = (p: Plan) => p.tage.flatMap((t, tag) => t.module.flatMap((m) => (m.probeklausur ? [{ tag, modul: m.modul, id: m.probeklausur.id }] : [])))
+const lerne = (karten: string[], zeit: Date, note: 1 | 2 | 3 | 4 = 3) => karten.map((eintrag) => ereignis(zeit, { art: 'karte', eintrag, note }))
 
 describe('Lernplan', () => {
   const plan = plane()
@@ -56,149 +74,195 @@ describe('Lernplan', () => {
     expect(plan.tage[27].klausuren).toEqual(['wima', 'wi'])
   })
 
-  it('hält die Lernzeit und die Grenze für neue Karten ein', () => {
-    for (const t of plan.tage) {
-      expect(t.neu.flatMap((n) => n.karten).length).toBeLessThanOrEqual(50)
-      if (!t.probeklausur) expect(t.minuten).toBeLessThanOrEqual(165)
+  it('nimmt höchstens zwei Module am Tag, auch mit Wiederholungen, Probeklausuren und Klausuren', () => {
+    for (const w of [0, 0.5, 1, 1.5]) {
+      for (const t of plane([], JETZT, { wochenende: w }).tage) expect(new Set([...t.klausuren, ...t.module.map((m) => m.modul)]).size).toBeLessThanOrEqual(2)
     }
-    const kurz = plane([], JETZT, { minuten: 60, neuProTag: 10 })
-    for (const t of kurz.tage) {
-      expect(t.neu.flatMap((n) => n.karten).length).toBeLessThanOrEqual(10)
-      if (!t.probeklausur) expect(t.minuten).toBeLessThanOrEqual(70)
+    // Ausnahme bei einem Modul am Tag: Wirtschaftsmathe und Wirtschaftsinformatik werden am selben Tag geschrieben.
+    for (const [d, t] of plane([], JETZT, { moduleAmTag: 1 }).tage.entries()) if (d < 26 && d !== 18) expect(t.module.length).toBeLessThanOrEqual(1)
+    expect(Math.max(...plane([], JETZT, { moduleAmTag: 3 }).tage.map((t) => t.module.length))).toBe(3)
+  })
+
+  it('bringt jedes Thema am Stück, mit Skript, allen Karten und Übungen', () => {
+    for (const m of MODULE) {
+      for (const { id, inhalt: [k, q, a] } of THEMEN) {
+        const teile = bloecke(plan).filter((b) => b.modul === m && b.thema === id)
+        expect(teile.filter((b) => b.neu)).toHaveLength(1)
+        expect(teile[0]).toMatchObject({ neu: true, skript: `${m}-${id}-s-001` })
+        expect(teile[0].karten).toHaveLength(k)
+        // Nur das sehr große Thema wird an einem zweiten Tag vertieft.
+        expect(teile.length > 1).toBe(id === 'gross')
+        expect(teile.flatMap((b) => b.fragen)).toHaveLength(q)
+        expect(teile.flatMap((b) => b.aufgaben)).toHaveLength(a)
+      }
     }
+  })
+
+  it('schafft alle Themen vor der Klausur, am Tag davor kommt nichts Neues', () => {
+    for (const a of plan.ausblick) expect(a).toMatchObject({ themen: 6, themenOffen: [], uebungenOffen: 0 })
+    for (const b of bloecke(plan)) expect(b.tag).toBeLessThan(KLAUSURTAG[b.modul] - (b.neu ? 1 : 0))
+    for (const a of plan.ausblick) expect(a.letztes).toEqual(plan.tage[Math.max(...bloecke(plan).filter((b) => b.modul === a.modul && b.neu).map((b) => b.tag))].datum)
+  })
+
+  it('hält die Reihenfolge der Unterlagen ein, selten Gefragtes und Vertiefen kommen zuletzt', () => {
+    for (const m of MODULE) expect(bloecke(plan).filter((b) => b.modul === m).map((b) => b.thema)).toEqual(['a', 'b', 'gross', 'c', 'd', 'gross', 'selten'])
+  })
+
+  it('nimmt bei zu wenig Zeit die wichtigsten Themen zuerst und sagt, was nicht hineinpasst', () => {
+    const jetzt = new Date(2027, 0, 13, 9)
+    const knapp = plane([], jetzt)
+    const rewe = knapp.ausblick.find((a) => a.modul === 'rewe')!
+    expect(rewe.themenOffen).toContain('selten')
+    const geplant = bloecke(knapp).filter((b) => b.modul === 'rewe' && b.neu).map((b) => b.thema)
+    expect(geplant).toEqual(['a', 'gross', 'd', 'b', 'c'].slice(0, geplant.length))
+    expect(geplant.length).toBeGreaterThan(0)
+    expect(geplant.length + rewe.themenOffen.length).toBe(6)
+  })
+
+  it('verteilt die Arbeit gleichmäßig: kein Modul bleibt lange liegen, kein Tag ist überladen', () => {
+    for (const m of MODULE) {
+      const tage = plan.tage.flatMap((_, d) => (module(plan, d).includes(m) ? [d] : []))
+      expect(tage[0]).toBeLessThanOrEqual(2)
+      tage.slice(1).forEach((d, i) => expect(d - tage[i]).toBeLessThanOrEqual(6))
+    }
+    for (const t of plan.tage) expect(t.minuten).toBeLessThanOrEqual(400)
   })
 
   it('plant jeden Eintrag höchstens einmal und nie nach seiner Klausur', () => {
     const gesehen = new Set<string>()
-    const ende = { rewe: 18, fp: 19, wima: 27, wi: 27 } as Record<string, number>
-    plan.tage.forEach((t, tag) => {
-      const ids = [...t.neu.flatMap((n) => n.karten), ...t.bloecke.flatMap((b) => [...b.fragen, ...b.aufgaben]), ...(t.probeklausur ? [t.probeklausur.id] : [])]
-      for (const id of ids) {
-        expect(gesehen.has(id)).toBe(false)
-        gesehen.add(id)
-        expect(tag).toBeLessThan(ende[id.split('-')[0]])
-      }
-    })
-  })
-
-  it('bringt am Tag vor der Klausur keine neuen Karten dieses Moduls', () => {
-    expect(karten(plan, 17).filter((id) => id.startsWith('rewe'))).toEqual([])
-  })
-
-  it('beginnt mit den wichtigen Themen', () => {
-    for (const id of karten(plan, 0)) expect(id).toContain('-wichtig-')
-    expect(plan.tage[0].bloecke.length).toBeGreaterThan(0)
-    for (const b of plan.tage[0].bloecke) expect(b.thema).toBe('wichtig')
+    const ids = [...bloecke(plan).flatMap((b) => [...b.karten, ...b.fragen, ...b.aufgaben, ...(b.skript ? [b.skript] : [])].map((id) => ({ id, tag: b.tag }))), ...proben(plan)]
+    for (const { id, tag } of ids) {
+      expect(gesehen.has(id)).toBe(false)
+      gesehen.add(id)
+      expect(tag).toBeLessThan(KLAUSURTAG[id.split('-')[0]])
+    }
   })
 
   it('legt zwei Probeklausuren je Modul, höchstens eine am Tag und keine auf einen Klausurtag', () => {
-    const tage = plan.tage.flatMap((t, i) => (t.probeklausur ? [{ tag: i, ...t.probeklausur }] : []))
-    for (const m of MODULE) expect(tage.filter((t) => t.modul === m).map((t) => t.id)).toEqual([`${m}-klausur-p-001`, `${m}-klausur-p-002`])
-    for (const t of tage) expect(plan.tage[t.tag].klausuren).toEqual([])
+    const alle = proben(plan)
+    for (const m of MODULE) expect(alle.filter((p) => p.modul === m).map((p) => p.id)).toEqual([`${m}-klausur-p-001`, `${m}-klausur-p-002`])
+    expect(new Set(alle.map((p) => p.tag)).size).toBe(alle.length)
+    for (const p of alle) expect(plan.tage[p.tag].klausuren).toEqual([])
   })
 
-  it('lässt den heutigen Plan stehen, während man ihn abarbeitet, und zählt mit', () => {
-    const block = plan.tage[0].bloecke[0]
-    const heute = [
-      ...karten(plan, 0).slice(0, 30).map((eintrag) => ereignis(new Date(2026, 11, 28, 8), { art: 'karte', eintrag, note: 3 })),
-      ...block.fragen.slice(0, 2).map((eintrag) => ereignis(new Date(2026, 11, 28, 8, 30), { art: 'quiz', eintrag, richtig: true })),
-    ]
-    expect(plane(heute)).toEqual(plan)
-    expect(blockStand(block, new Lernstand(heute), JETZT).fragen).toEqual({ fertig: 2, gesamt: block.fragen.length })
+  it('gehört am Tag vor der Klausur dem Klausurmodul', () => {
+    for (const m of MODULE) expect(plan.tage[KLAUSURTAG[m] - 1].module.find((x) => x.modul === m)?.klausurMorgen).toBe(true)
   })
 
-  it('gibt allen Modulen einen ähnlichen Anteil, auch denen mit später Klausur', () => {
-    const knapp = plane([], JETZT, { minuten: 100 })
-    const anteile = knapp.ausblick.map((a) => 1 - a.uebungenOffen / a.uebungen)
-    expect(Math.min(...anteile)).toBeGreaterThan(0.2)
-    expect(Math.max(...anteile) - Math.min(...anteile)).toBeLessThan(0.35)
-    for (const a of knapp.ausblick) expect(a.themenOffen).toEqual([])
+  it('sammelt fällige Karten bis zum nächsten Tag ihres Moduls und zählt keine doppelt', () => {
+    const [m] = module(plan, 0)
+    const neu = plan.tage[0].module[0].themen.reduce((n, t) => n + t.karten.length, 0)
+    const naechster = plan.tage.findIndex((_, d) => d > 0 && module(plan, d).includes(m))
+    expect(plan.tage[naechster].module.find((x) => x.modul === m)!.wiederholungen).toBe(neu)
   })
 
-  it('übt jedes Thema höchstens einmal am Tag und erst nach seinen ersten Karten', () => {
-    const begonnen = new Set<string>()
-    for (const t of plan.tage) {
-      for (const id of t.neu.flatMap((n) => n.karten)) begonnen.add(id.replace(/-k-.*/, ''))
-      const themen = t.bloecke.map((b) => `${b.modul}-${b.thema}`)
-      expect(new Set(themen).size).toBe(themen.length)
-      for (const x of themen.filter((x) => x.endsWith('wichtig'))) expect(begonnen).toContain(x)
+  it('beginnt morgens mit Modulen, die gestern nicht dran waren', () => {
+    const gestern = new Date(2026, 11, 27, 10)
+    const [m] = module(plan, 0)
+    const geuebt = lerne(plan.tage[0].module[0].themen.flatMap((t) => t.karten), gestern, 4)
+    expect(geuebt.length).toBeGreaterThanOrEqual(20)
+    expect(module(plane(geuebt), 0)).not.toContain(m)
+  })
+
+  it('macht ein angefangenes Thema zuerst fertig', () => {
+    const erste = lerne(['rewe-d-k-001', 'rewe-d-k-002'], new Date(2026, 11, 27, 10))
+    const b = bloecke(plane(erste)).find((x) => x.modul === 'rewe')!
+    expect(b.thema).toBe('d')
+    expect(b.karten).toHaveLength(18)
+  })
+
+  it('lässt den heutigen Plan stehen, während man ihn abarbeitet, und führt durch die Schritte', () => {
+    const [m] = plan.tage[0].module
+    const [b] = m.themen
+    const zeit = new Date(2026, 11, 28, 8)
+    const schritte = (ereignisse: Ereignis[]) => {
+      const p = plane(ereignisse)
+      expect(p).toEqual(plan)
+      return offeneSchritte(p, inhalte, staende(ereignisse, JETZT).stand, JETZT)
     }
+    const heute: Ereignis[] = []
+    expect(schritte(heute)[0]).toEqual({ art: 'skript', modul: m.modul, thema: b.thema, offen: 1 })
+    heute.push(ereignis(zeit, { art: 'gelesen', eintrag: b.skript! }), ...lerne(b.karten.slice(0, 5), zeit))
+    expect(schritte(heute)[0]).toEqual({ art: 'karten', modul: m.modul, thema: b.thema, offen: b.karten.length - 5 })
+    heute.push(...lerne(b.karten.slice(5), zeit), ...b.fragen.slice(1).map((eintrag) => ereignis(zeit, { art: 'quiz', eintrag, richtig: false })))
+    expect(schritte(heute)[0]).toEqual({ art: 'fragen', modul: m.modul, thema: b.thema, offen: 1 })
+    expect(blockStand(b, staende(heute, JETZT).stand, JETZT).fragen).toEqual({ fertig: b.fragen.length - 1, gesamt: b.fragen.length })
+    heute.push(ereignis(zeit, { art: 'quiz', eintrag: b.fragen[0], richtig: true }), ereignis(zeit, { art: 'aufgabe', eintrag: b.aufgaben[0], ergebnis: 'allein' }))
+    expect(schritte(heute)[0]).toEqual({ art: 'aufgaben', modul: m.modul, thema: b.thema, offen: b.aufgaben.length - 1, id: b.aufgaben[1] })
+    heute.push(...b.aufgaben.slice(1).map((eintrag) => ereignis(zeit, { art: 'aufgabe', eintrag, ergebnis: 'allein' })))
+    expect(schritte(heute)[0].thema !== b.thema || schritte(heute)[0].modul !== m.modul).toBe(true)
+  })
+
+  it('fragt fällige Karten nur aus den Modulen von heute ab', () => {
+    const vorher = new Date(2026, 11, 24, 10)
+    const p = plane([...lerne(['rewe-a-k-001'], vorher), ...lerne(['fp-a-k-001'], vorher), ...lerne(['wima-a-k-001'], vorher), ...lerne(['wi-a-k-001'], vorher)])
+    const stand = staende([...lerne(['rewe-a-k-001'], vorher), ...lerne(['fp-a-k-001'], vorher), ...lerne(['wima-a-k-001'], vorher), ...lerne(['wi-a-k-001'], vorher)], JETZT).stand
+    const wiederholen = offeneSchritte(p, inhalte, stand, JETZT).filter((s) => s.art === 'wiederholen')
+    expect(wiederholen.map((s) => [s.modul, s.offen])).toEqual(module(p, 0).map((m) => [m, 1]))
+  })
+
+  it('gibt die neuen Karten von heute Thema für Thema aus', () => {
+    const [x, y] = plan.tage[0].module
+    const erwartet = [...x.themen, ...y.themen].flatMap((t) => t.karten)
+    expect(geplanteKarten(plan, inhalte.karten()).map((k) => k.id)).toEqual(erwartet)
   })
 
   it('holt Verpasstes nach, statt es zu streichen', () => {
     const spaeter = plane([], new Date(2026, 11, 30, 9))
-    expect(karten(spaeter, 0)[0]).toBe(karten(plan, 0)[0])
-    expect(karten(spaeter, 0).length).toBeGreaterThanOrEqual(karten(plan, 0).length)
+    expect(bloecke(spaeter)[0].karten).toEqual(bloecke(plan)[0].karten)
+    for (const a of spaeter.ausblick) expect(a.themenOffen).toEqual([])
   })
 
   it('lässt richtig Beantwortetes weg und plant Falsches erneut ein', () => {
-    const [a, b] = plan.tage[0].bloecke[0].fragen
+    const [a, b] = bloecke(plan)[0].fragen
     const gestern = new Date(2026, 11, 27, 10)
     const neu = plane([ereignis(gestern, { art: 'quiz', eintrag: a, richtig: true }), ereignis(gestern, { art: 'quiz', eintrag: b, richtig: false })])
-    const alle = neu.tage.flatMap((t) => t.bloecke.flatMap((x) => x.fragen))
+    const alle = bloecke(neu).flatMap((x) => x.fragen)
     expect(alle).not.toContain(a)
     expect(alle).toContain(b)
   })
 
-  it('sagt, was nicht mehr hineinpasst', () => {
-    const wenig = plane([], JETZT, { minuten: 30 })
-    const rewe = wenig.ausblick.find((a) => a.modul === 'rewe')!
-    expect(rewe.karten).toBe(60)
-    expect(rewe.kartenSelten).toBe(20)
-    expect(rewe.kartenOffen + rewe.uebungenOffen).toBeGreaterThan(0)
-    const geplant = wenig.tage.flatMap((t) => t.neu.filter((n) => n.modul === 'rewe').flatMap((n) => n.karten)).length
-    expect(geplant + rewe.kartenOffen).toBe(rewe.karten)
-  })
-
-  it('legt das Skript auf den Tag der ersten neuen Karten, bis es gelesen ist', () => {
-    const skript: Eintrag = {
-      id: 'rewe-wichtig-s-001', typ: 'skript', thema: 'wichtig', version: 1, quellen: [], herkunft: 'unterlagen', kernpunkte: [],
-      abschnitte: [{ titel: 'T', text: 'wort '.repeat(600), folie: '', quellen: [] }],
-    }
-    inhalte.eintraege.push(skript)
-    try {
-      const frei = ereignis(new Date(2026, 11, 20), { art: 'status', eintraege: [skript.id], status: 'angenommen' })
-      const mit = plane([frei])
-      const tag = mit.tage.findIndex((t) => t.neu.some((n) => n.karten.some((k) => k.startsWith('rewe-wichtig-'))))
-      expect(mit.tage.flatMap((t, d) => t.lesen.map((s) => [d, s.id, s.minuten]))).toEqual([[tag, skript.id, 6]])
-      for (const t of mit.tage) if (!t.probeklausur) expect(t.minuten).toBeLessThanOrEqual(165)
-      const gelesen = plane([frei, ereignis(new Date(2026, 11, 27), { art: 'gelesen', eintrag: skript.id })])
-      expect(gelesen.tage.flatMap((t) => t.lesen)).toEqual([])
-      expect(plane().tage.flatMap((t) => t.lesen)).toEqual([])
-    } finally {
-      inhalte.eintraege.pop()
-    }
+  it('lässt ein gelesenes Skript weg', () => {
+    const p = plane([ereignis(new Date(2026, 11, 27), { art: 'gelesen', eintrag: 'rewe-a-s-001' })])
+    const b = bloecke(p).find((x) => x.modul === 'rewe' && x.thema === 'a')!
+    expect(b.skript).toBeUndefined()
+    expect(b.karten).toHaveLength(20)
   })
 
   it('lässt freie Tage frei und schiebt fällige Wiederholungen weiter', () => {
-    const gelernt = karten(plan, 0).slice(0, 5).map((eintrag) => ereignis(new Date(2026, 11, 27, 8), { art: 'karte', eintrag, note: 4 }))
-    const ohne = plane(gelernt)
-    const tag = ohne.tage.findIndex((t, i) => i > 0 && (t.probeklausur || t.wiederholungen > 0))
-    const datum = ohne.tage[tag].datum
-    const frei = plane(gelernt, JETZT, { ausnahmen: new Map([[tagName(datum), 0]]) })
-    expect(frei.tage[tag]).toMatchObject({ zeit: 0, minuten: 0, wiederholungen: 0, neu: [], bloecke: [], lesen: [] })
-    expect(frei.tage[tag].probeklausur).toBeUndefined()
-    expect(frei.tage[tag + 1].wiederholungen).toBeGreaterThanOrEqual(ohne.tage[tag].wiederholungen)
-    expect(frei.tage.filter((t) => t.probeklausur)).toHaveLength(ohne.tage.filter((t) => t.probeklausur).length)
+    const gelernt = lerne(bloecke(plan)[0].karten.slice(0, 5), new Date(2026, 11, 27, 8), 4)
+    const tag = proben(plane(gelernt))[0].tag
+    const frei = plane(gelernt, JETZT, { ausnahmen: new Map([[tagName(plan.tage[tag].datum), 0]]) })
+    expect(frei.tage[tag]).toMatchObject({ menge: 0, minuten: 0, module: [] })
+    expect(proben(frei)).toHaveLength(8)
+    for (const a of frei.ausblick) expect(a.themenOffen).toEqual([])
+    const immer = plane(gelernt, JETZT, { ausnahmen: new Map(plan.tage.slice(0, 7).map((t) => [tagName(t.datum), 0])) })
+    expect(immer.tage.slice(0, 7).every((t) => t.module.length === 0)).toBe(true)
+    expect(immer.tage.flatMap((t) => t.module.filter((m) => m.modul === bloecke(plan)[0].modul))[0].wiederholungen).toBe(5)
   })
 
-  it('kennt eine eigene Lernzeit für das Wochenende und einzelne Tage', () => {
-    const p = plane([], JETZT, { minuten: 60, wochenende: 200, ausnahmen: new Map([['2026-12-30', 120]]) })
+  it('kennt eine eigene Menge für das Wochenende und einzelne Tage', () => {
     // 28.12. ist ein Montag, 2. und 3.1. sind Samstag und Sonntag.
-    expect(p.tage.slice(0, 8).map((t) => t.zeit)).toEqual([60, 60, 120, 60, 60, 200, 200, 60])
-    expect(plane([], JETZT, { minuten: 60 }).tage[5].zeit).toBe(60)
-    for (const t of plane([], JETZT, { wochenende: 0 }).tage) if ([0, 6].includes(t.datum.getDay())) expect(t.minuten).toBe(0)
+    const p = plane([], JETZT, { wochenende: 0.5, ausnahmen: new Map([['2026-12-30', 1.5]]) })
+    expect(p.tage.slice(0, 8).map((t) => t.menge)).toEqual([1, 1, 1.5, 1, 1, 0.5, 0.5, 1])
+    for (const t of plane([], JETZT, { wochenende: 0 }).tage) if ([0, 6].includes(t.datum.getDay())) expect(t.module).toEqual([])
+    const themen = (menge: number) => plane([], JETZT, { ausnahmen: new Map([['2026-12-28', menge]]) }).tage[0].module.reduce((n, m) => n + m.themen.length, 0)
+    expect(themen(1.5)).toBeGreaterThan(themen(0.5))
   })
 
   it('zieht Schwachstellen vor und wiederholt dort auch Aufgaben mit Tipps', () => {
-    const erster = (p: Plan, id: string) => p.tage.findIndex((t) => t.bloecke.some((b) => b.modul === 'rewe' && b.thema === id))
-    const mitTipps = ereignis(new Date(2026, 11, 27), { art: 'aufgabe', eintrag: 'rewe-selten-a-001', ergebnis: 'tipps' })
-    const ohne = plane([mitTipps])
-    const mit = plane([mitTipps], JETZT, { schwach: new Set(['rewe/selten']) })
-    expect(erster(mit, 'selten')).toBeLessThan(erster(ohne, 'selten'))
-    const aufgaben = (p: Plan) => p.tage.flatMap((t) => t.bloecke.flatMap((b) => b.aufgaben))
-    expect(aufgaben(ohne)).not.toContain('rewe-selten-a-001')
-    expect(aufgaben(mit)).toContain('rewe-selten-a-001')
+    const gestern = new Date(2026, 11, 20)
+    const alles = [
+      ...lerne(Array.from({ length: 15 }, (_, i) => `rewe-c-k-${String(i + 1).padStart(3, '0')}`), gestern),
+      ereignis(gestern, { art: 'gelesen', eintrag: 'rewe-c-s-001' }),
+      ereignis(gestern, { art: 'aufgabe', eintrag: 'rewe-c-a-001', ergebnis: 'tipps' }),
+    ]
+    const mit = bloecke(plane(alles, JETZT, { schwach: new Set(['rewe/c']) })).filter((b) => b.modul === 'rewe')
+    const ohne = bloecke(plane(alles)).filter((b) => b.modul === 'rewe')
+    expect(mit[0]).toMatchObject({ thema: 'c', neu: false, schwach: true })
+    expect(mit[0].aufgaben).toEqual(['rewe-c-a-001'])
+    expect(ohne[0].thema).toBe('a')
+    expect(ohne.flatMap((b) => b.aufgaben)).not.toContain('rewe-c-a-001')
   })
 
   it('ist leer ohne kommende Klausur', () => {

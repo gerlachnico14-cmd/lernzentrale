@@ -16,7 +16,7 @@ const NOTEN: [Note, string, string][] = [
   [4, 'Leicht', 'leicht'],
 ]
 
-export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
+export function Lernen({ modul, thema, nurFaellig = false }: { modul?: ModulId; thema?: string; nurFaellig?: boolean }) {
   const l = useLager()
   const { suche } = useOrt()
   const pdfOffen = suche.has('pdf')
@@ -29,19 +29,21 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
   const [ziel, setZiel] = useState(0)
   const [verlauf, setVerlauf] = useState<{ ereignis: string; karte: string }[]>([])
 
+  // Ohne Auswahl kommen nur die Module dran, die der Lernplan für heute vorsieht.
+  const lernplan = lager.plan(jetzt)
+  const heute = !modul && lernplan.tage.length > 0 ? lernplan.tage[0].module.map((m) => m.modul) : undefined
   // Wichtige Themen zuerst, sonst in der Reihenfolge der Unterlagen.
   const karten = l.inhalte
     .karten()
-    .filter((k) => (!modul || modulVon(k.id) === modul) && (!thema || k.thema === thema))
+    .filter((k) => (modul ? modulVon(k.id) === modul : !heute || heute.includes(modulVon(k.id)!)) && (!thema || k.thema === thema))
     .sort((a, b) => l.inhalte.gewicht(b) - l.inhalte.gewicht(a))
   const liste = lernliste(karten, l.stand, jetzt)
   const heuteNeu = l.stand.neuePro(jetzt)
-  // Ohne Modulauswahl kommen die neuen Karten aus dem Lernplan, danach auf Wunsch weitere.
-  const lernplan = lager.plan(jetzt)
-  const geplant = !modul && !thema && lernplan.tage.length > 0 ? geplanteKarten(lernplan, liste.neu) : undefined
-  const alleNeuen = geplant ? [...new Set([...geplant, ...liste.neu])] : liste.neu
-  const neuFrei = Math.max(0, geplant ? geplant.length : l.einstellung('neuProTag', NEU_PRO_TAG) - heuteNeu, ziel - heuteNeu)
-  const neu = alleNeuen.slice(0, neuFrei)
+  // Zuerst die neuen Karten aus dem Lernplan. Wer selbst ein Modul öffnet, bekommt bis zur eingestellten Grenze weitere.
+  const geplant = geplanteKarten(lernplan, liste.neu)
+  const alleNeuen = [...new Set([...geplant, ...liste.neu])]
+  const neuFrei = Math.max(geplant.length, heute ? 0 : l.einstellung('neuProTag', NEU_PRO_TAG) - heuteNeu, ziel - heuteNeu)
+  const neu = nurFaellig ? [] : alleNeuen.slice(0, neuFrei)
   const reihe = [...liste.faellig, ...neu, ...liste.gleich]
 
   // Die gezeigte Karte bleibt stehen, auch wenn der Abgleich inzwischen Neues bringt.
@@ -92,7 +94,7 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
     setOffen(true)
   }
 
-  const beenden = () => zurueck(modul ? `/modul/${modul}` : '/')
+  const beenden = () => zurueck(modul && !nurFaellig ? `/modul/${modul}` : '/')
   useTasten(
     {
       ' ': () => (offen ? void werte(3) : setOffen(true)),
@@ -113,7 +115,13 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
         Beenden
       </button>
       <span className="zaehler">
-        <b>{liste.faellig.length}</b> fällig · <b>{neu.length}</b> neu
+        <b>{liste.faellig.length}</b> fällig
+        {!nurFaellig && (
+          <>
+            {' '}
+            · <b>{neu.length}</b> neu
+          </>
+        )}
         {liste.gleich.length > 0 && (
           <>
             {' '}
@@ -128,7 +136,7 @@ export function Lernen({ modul, thema }: { modul?: ModulId; thema?: string }) {
   )
 
   if (!karte) {
-    const weitere = liste.neu.length - neu.length
+    const weitere = nurFaellig ? 0 : liste.neu.length - neu.length
     return (
       <div className="lernen" style={modulFarbe(modul)}>
         {kopf}

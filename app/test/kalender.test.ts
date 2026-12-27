@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { kalender } from '../src/daten/kalender'
 import type { Plan, Plantag } from '../src/daten/lernplan'
 
-const tag = (datum: Date, rest: Partial<Plantag> = {}): Plantag => ({ datum, klausuren: [], wiederholungen: 0, lesen: [], neu: [], bloecke: [], minuten: 140, zeit: 150, ...rest })
+const tag = (datum: Date, rest: Partial<Plantag> = {}): Plantag => ({ datum, klausuren: [], module: [], minuten: 140, menge: 1, ...rest })
+const modultag = (modul: 'rewe' | 'wi', rest: Partial<Plantag['module'][number]> = {}) => ({ modul, wiederholungen: 0, klausurMorgen: false, themen: [], ...rest })
 const plan: Plan = {
   ausblick: [],
   tage: [
     tag(new Date(2027, 0, 10)),
-    tag(new Date(2027, 0, 11), { minuten: 0, zeit: 0 }),
-    tag(new Date(2027, 0, 12), { probeklausur: { modul: 'rewe', id: 'x', titel: 'P', minuten: 150 } }),
+    tag(new Date(2027, 0, 11), { minuten: 0, menge: 0 }),
+    tag(new Date(2027, 0, 12), { module: [modultag('rewe', { probeklausur: { id: 'x', titel: 'P', minuten: 150 } }), modultag('wi')] }),
+    tag(new Date(2027, 0, 13), { module: [modultag('rewe'), modultag('wi')] }),
   ],
 }
 const klausuren = {
@@ -20,8 +22,9 @@ const flach = ics.replace(/\r\n /g, '')
 
 describe('Kalenderdatei', () => {
   it('enthält künftige Lerntage und Klausuren, aber keine freien und vergangenen', () => {
-    expect([...flach.matchAll(/UID:(.*)@/g)].map((m) => m[1])).toEqual(['lernen-2027-01-12', 'klausur-rewe'])
+    expect([...flach.matchAll(/UID:(.*)@/g)].map((m) => m[1])).toEqual(['lernen-2027-01-12', 'lernen-2027-01-13', 'klausur-rewe'])
     expect(flach).toContain('SUMMARY:Lernen: Probeklausur Rechnungswesen')
+    expect(flach).toContain('SUMMARY:Lernen: Rechnungswesen\\, Wirtschaftsinformatik')
     expect(flach).toContain('LOCATION:9-131')
   })
 
@@ -33,7 +36,7 @@ describe('Kalenderdatei', () => {
   })
 
   it('erinnert 10 Minuten vor dem Lernen, einen Tag und zwei Stunden vor der Klausur', () => {
-    expect([...flach.matchAll(/TRIGGER:(.*)\r/g)].map((m) => m[1])).toEqual(['-PT10M', '-PT1440M', '-PT120M'])
+    expect([...flach.matchAll(/TRIGGER:(.*)\r/g)].map((m) => m[1])).toEqual(['-PT10M', '-PT10M', '-PT1440M', '-PT120M'])
   })
 
   it('hält das Format ein: Zeilenlänge, Zeilenende, Sonderzeichen', () => {

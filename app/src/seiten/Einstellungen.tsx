@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react'
 import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
-import { LERNZEIT } from '../daten/lernplan'
 import { TIMER_LERNEN, TIMER_PAUSE } from '../daten/timer'
 import { MODULE, type Klausur, type ModulId } from '../daten/typen'
-import { legeAb, modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
+import { Auswahl, legeAb, modulFarbe, vorZeit, Zahlfeld } from '../teile/Kleinteile'
 
 export function Einstellungen() {
   return (
@@ -140,26 +139,18 @@ function Lernen() {
   return (
     <section>
       <h2>Lernen und Aussehen</h2>
-      <Zahlfeld titel="Neue Karten pro Tag, höchstens" name="neuProTag" vorgabe={NEU_PRO_TAG} von={0} bis={500} />
-      <Zahlfeld titel="Lernzeit pro Tag in Minuten" name="lernzeit" vorgabe={LERNZEIT} von={15} bis={900} />
-      <Zahlfeld titel="Am Samstag und Sonntag" name="lernzeitWochenende" vorgabe={l.einstellung('lernzeit', LERNZEIT)} von={0} bis={900} />
-      <fieldset className="auswahl">
-        <legend>Design</legend>
-        {[
+      <p className="gedaempft">Wie viele Module an einem Tag drankommen, stellst du im Lernplan ein.</p>
+      <Zahlfeld titel="Neue Karten pro Tag, wenn du selbst ein Modul öffnest" name="neuProTag" vorgabe={NEU_PRO_TAG} von={0} bis={500} />
+      <Auswahl
+        titel="Design"
+        name="design"
+        aktuell={design}
+        werte={[
           ['system', 'Wie das Gerät'],
           ['hell', 'Hell'],
           ['dunkel', 'Dunkel'],
-        ].map(([wert, titel]) => (
-          <button
-            key={wert}
-            type="button"
-            aria-pressed={design === wert}
-            onClick={() => design !== wert && void l.melde({ art: 'einstellung', name: 'design', wert })}
-          >
-            {titel}
-          </button>
-        ))}
-      </fieldset>
+        ]}
+      />
     </section>
   )
 }
@@ -175,14 +166,15 @@ function Timer() {
       </p>
       <Zahlfeld titel="Lernen in Minuten" name="timerLernen" vorgabe={TIMER_LERNEN} von={1} bis={240} />
       <Zahlfeld titel="Pause in Minuten" name="timerPause" vorgabe={TIMER_PAUSE} von={1} bis={120} />
-      <fieldset className="auswahl">
-        <legend>Ton am Ende</legend>
-        {[false, true].map((wert) => (
-          <button key={String(wert)} type="button" aria-pressed={ton === wert} onClick={() => ton !== wert && void l.melde({ art: 'einstellung', name: 'timerTon', wert })}>
-            {wert ? 'An' : 'Aus'}
-          </button>
-        ))}
-      </fieldset>
+      <Auswahl
+        titel="Ton am Ende"
+        name="timerTon"
+        aktuell={ton}
+        werte={[
+          [false, 'Aus'],
+          [true, 'An'],
+        ]}
+      />
     </section>
   )
 }

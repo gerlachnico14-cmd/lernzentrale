@@ -3,7 +3,7 @@ import { gleicheAb } from './abgleich'
 import { exportiere, importiere } from './backup'
 import { Github, GithubFehler, type FehlerArt } from './github'
 import { Inhalte } from './inhalte'
-import { LERNZEIT, lernplan, type Plan } from './lernplan'
+import { lernplan, MODULE_AM_TAG, type Plan } from './lernplan'
 import { Lernstand, tagesbeginn } from './lernstand'
 import { Speicher, type Zugang } from './speicher'
 import { statistik, themaSchluessel, type Statistik } from './statistik'
@@ -264,13 +264,20 @@ export class Lager {
     return (this.stand.einstellungen.get(name) as T | undefined) ?? vorgabe
   }
 
-  /** Tage mit eigener Lernzeit, eingetragen im Lernplan. Negativ heißt: wieder wie immer. */
+  /** Tage, an denen mehr, weniger oder gar nicht gelernt wird, eingetragen im Lernplan. Negativ heißt: wieder wie immer. */
   ausnahmen(): Map<string, number> {
     const aus = new Map<string, number>()
     for (const [name, wert] of this.stand.einstellungen) {
-      if (name.startsWith('lernzeit:') && typeof wert === 'number' && wert >= 0) aus.set(name.slice(9), wert)
+      if (name.startsWith('menge:') && typeof wert === 'number' && wert >= 0) aus.set(name.slice(6), wert)
     }
     return aus
+  }
+
+  /** Menge am Wochenende. Wer früher Minuten eingetragen hat, behält das Verhältnis. */
+  wochenende(): number {
+    const verhaeltnis = this.einstellung('lernzeitWochenende', 1) / this.einstellung('lernzeit', 150)
+    const frueher = !this.stand.einstellungen.has('lernzeitWochenende') ? 1 : verhaeltnis === 0 ? 0 : verhaeltnis < 0.75 ? 0.5 : verhaeltnis <= 1.25 ? 1 : 1.5
+    return this.einstellung('mengeWochenende', frueher)
   }
 
   statistik(jetzt = new Date()): Statistik {
@@ -285,12 +292,10 @@ export class Lager {
     const schluessel = [mitternacht, frueher.length, heute].join()
     if (this.planStand?.schluessel !== schluessel || this.planStand.inhalte !== this.inhalte) {
       const morgen = new Lernstand(frueher, this.stand.klausuren)
-      const minuten = this.einstellung('lernzeit', LERNZEIT)
       const plan = lernplan(this.inhalte, morgen, this.stand, jetzt, {
-        minuten,
-        wochenende: this.einstellung('lernzeitWochenende', minuten),
+        moduleAmTag: this.einstellung('moduleAmTag', MODULE_AM_TAG),
+        wochenende: this.wochenende(),
         ausnahmen: this.ausnahmen(),
-        neuProTag: this.einstellung('neuProTag', NEU_PRO_TAG),
         schwach: new Set(statistik(this.inhalte, frueher, morgen, jetzt).schwach.map(themaSchluessel)),
       })
       this.planStand = { schluessel, inhalte: this.inhalte, plan }

@@ -370,8 +370,15 @@ button:disabled {
   color: var(--leise);
   text-decoration: underline;
 }
-.uebungsplan li strong {
+.uebungsplan section {
+  margin-top: 16px;
+}
+.uebungsplan h3 {
   color: var(--farbe);
+}
+/* Mehrere Knöpfe stehen unter dem Titel, neben den Klausuren ist für beides nebeneinander kein Platz. */
+.start .uebungsplan li:has(.knopf + .knopf) .titel {
+  flex-basis: 100%;
 }
 .uebungsplan .fertig .titel {
   opacity: 0.6;
@@ -423,7 +430,7 @@ button:disabled {
 .plantag time small {
   display: block;
 }
-.plantag .farbig,
+.modultag .farbig,
 .pruefung {
   color: var(--farbe);
 }
@@ -435,14 +442,14 @@ button:disabled {
   background: var(--farbe-zart);
   font-weight: 700;
 }
-.dauer {
-  display: grid;
-  justify-items: end;
-  align-content: start;
-  gap: 4px;
-  font-variant-numeric: tabular-nums;
+.modultag + .modultag {
+  margin-top: 12px;
 }
-.dauer select {
+.modultag li {
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.menge select {
   min-height: 44px;
   padding: 0 8px;
   border: 1px solid var(--rand);
@@ -1102,18 +1109,6 @@ meter {
   font-variant-numeric: tabular-nums;
   text-indent: -40px;
 }
-.linie.ziel {
-  z-index: 1;
-  border-top: 1.5px dashed var(--leise);
-  text-indent: 0;
-  pointer-events: none;
-}
-.linie.ziel span {
-  position: absolute;
-  left: 4px;
-  bottom: 10px;
-}
-
 /* Vorschau */
 .ganze-module {
   display: grid;
@@ -1740,11 +1735,11 @@ input[type='checkbox'] {
   .plantag {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .plantag > div:not(.dauer) {
+  .plantag > div:not(.menge) {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .plantag > .dauer {
+  .plantag > .menge {
     grid-column: 2;
     grid-row: 1;
   }

@@ -158,6 +158,21 @@ export function Zahlfeld({ titel, name, vorgabe, von, bis }: { titel: string; na
   )
 }
 
+/** Einstellung mit wenigen festen Werten als Knopfreihe */
+export function Auswahl<T extends string | number | boolean>({ titel, name, aktuell, werte }: { titel: string; name: string; aktuell: T; werte: [T, string][] }) {
+  const l = useLager()
+  return (
+    <fieldset className="auswahl">
+      <legend>{titel}</legend>
+      {werte.map(([wert, text]) => (
+        <button key={String(wert)} type="button" aria-pressed={aktuell === wert} onClick={() => aktuell !== wert && void l.melde({ art: 'einstellung', name, wert })}>
+          {text}
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+
 export function Leer({ titel, children }: { titel: string; children?: ReactNode }) {
   return (
     <div className="leer">

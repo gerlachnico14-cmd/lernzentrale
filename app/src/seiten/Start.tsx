@@ -1,21 +1,20 @@
-import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
-import { blockStand, geplanteKarten, heuteErledigt } from '../daten/lernplan'
-import { lernliste } from '../daten/lernstand'
+import { lager, useLager } from '../daten/lager'
+import { offeneSchritte, type Plantag, type Schritt } from '../daten/lernplan'
 import { TIMER_LERNEN } from '../daten/timer'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
 import { modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
 import { starteTimer } from '../teile/Timerleiste'
 
+const name = (id: ModulId) => MODULE.find((m) => m.id === id)!.name
+
 export function Start() {
   const l = useLager()
   const jetzt = new Date()
-  const liste = lernliste(l.inhalte.karten(), l.stand, jetzt)
   const plan = lager.plan(jetzt)
-  const neu =
-    plan.tage.length > 0
-      ? geplanteKarten(plan, liste.neu).length
-      : Math.min(liste.neu.length, Math.max(0, l.einstellung('neuProTag', NEU_PRO_TAG) - l.stand.neuePro(jetzt)))
+  const heute = plan.tage.at(0)
+  const schritte = offeneSchritte(plan, l.inhalte, l.stand, jetzt)
+  const [naechster] = schritte
   const entwuerfe = l.inhalte.eintraege.filter((e) => l.stand.statusVon(e.id) === 'entwurf').length
 
   const klausuren = MODULE.flatMap((m) => {
@@ -28,26 +27,25 @@ export function Start() {
     <div className="start">
       <section className="heute">
         <p className="datum">{jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1>
-          {l.inhalte.eintraege.length === 0
-            ? l.zugang
-              ? 'Noch keine Lerninhalte'
-              : 'Willkommen'
-            : ueberschrift(liste.faellig.length, neu, entwuerfe)}
-        </h1>
-        {liste.faellig.length + neu > 0 ? (
-          <button className="knopf haupt gross" onClick={() => gehe('/lernen')}>
-            Jetzt lernen
-          </button>
+        <h1>{l.inhalte.eintraege.length === 0 ? (l.zugang ? 'Noch keine Lerninhalte' : 'Willkommen') : ueberschrift(heute, schritte, entwuerfe)}</h1>
+        {naechster ? (
+          <>
+            <button className="knopf haupt gross" onClick={() => gehe(ziel(naechster))}>
+              Jetzt lernen
+            </button>
+            <p className="gedaempft">
+              Als Nächstes: {naechster.thema ? l.inhalte.themaTitel(naechster.modul, naechster.thema) : name(naechster.modul)}, {schrittText(naechster)}
+            </p>
+          </>
         ) : (
           <p className="gedaempft">
             {l.inhalte.eintraege.length === 0
               ? l.zugang
                 ? 'Sobald welche im privaten Repository liegen, erscheinen sie hier.'
                 : 'Verbinde die App zuerst mit deinem privaten Repository.'
-              : liste.neu.length > 0
-                ? 'Die Karten für heute sind geschafft. Im Modul kannst du weitere vorziehen.'
-                : 'Für heute sind keine Karten mehr fällig.'}
+              : heute
+                ? 'Wenn du noch magst, such dir im Modul ein weiteres Thema aus. Der Plan stellt sich morgen darauf ein.'
+                : 'Es steht keine Klausur mehr an.'}
           </p>
         )}
         {l.inhalte.eintraege.length > 0 && !l.timer && (
@@ -93,15 +91,47 @@ export function Start() {
   )
 }
 
-/** Die Übungen von heute aus dem Lernplan, mit dem, was schon erledigt ist. */
+const EINHEIT = { wiederholen: ['Karte', 'Karten'], karten: ['neue Karte', 'neue Karten'], fragen: ['Frage', 'Fragen'], aufgaben: ['Aufgabe', 'Aufgaben'] }
+
+function schrittText(s: Schritt): string {
+  if (s.art === 'skript') return 'Skript lesen'
+  if (s.art === 'probeklausur') return 'Probeklausur'
+  const text = `${s.offen} ${EINHEIT[s.art][s.offen === 1 ? 0 : 1]}`
+  return s.art === 'wiederholen' ? `${text} wiederholen` : text
+}
+
+function ziel(s: Schritt): string {
+  const auswahl = `modul=${s.modul}${s.thema ? `&thema=${encodeURIComponent(s.thema)}` : ''}`
+  switch (s.art) {
+    case 'probeklausur':
+      return `/klausur/${s.id}`
+    case 'wiederholen':
+      return `/lernen?${auswahl}&nur=faellig`
+    case 'skript':
+      return `/skript?${auswahl}`
+    case 'karten':
+      return `/lernen?${auswahl}`
+    case 'fragen':
+      return `/quiz?${auswahl}&anzahl=${s.offen}`
+    case 'aufgaben':
+      return `/aufgaben?${auswahl}&id=${s.id}`
+  }
+}
+
+/** Die Module und Themen von heute aus dem Lernplan, mit dem, was schon erledigt ist. */
 export function Uebungsplan({ titel }: { titel?: string }) {
   const l = useLager()
   const jetzt = new Date()
-  const heute = lager.plan(jetzt).tage[0]
-  if (!heute || (heute.bloecke.length === 0 && heute.lesen.length === 0 && !heute.probeklausur)) return null
-  const name = (id: ModulId) => MODULE.find((m) => m.id === id)!.name
-  const probe = heute.probeklausur
-  const probeFertig = probe && (l.stand.klausurErgebnisse.get(probe.id) ?? []).some((e) => heuteErledigt(e.zeit, jetzt))
+  const plan = lager.plan(jetzt)
+  const heute = plan.tage.at(0)
+  if (!heute || heute.module.length === 0) return null
+  const offen = offeneSchritte(plan, l.inhalte, l.stand, jetzt)
+  const knoepfe = (schritte: Schritt[]) =>
+    schritte.map((s) => (
+      <button key={s.art} className={s === offen[0] ? 'knopf farbig' : 'knopf'} onClick={() => gehe(ziel(s))}>
+        {s.art === 'skript' ? 'Skript' : s.art === 'probeklausur' ? 'Öffnen' : s.art === 'wiederholen' ? 'Wiederholen' : schrittText(s).replace(/neue /, '')}
+      </button>
+    ))
 
   return (
     <div className="uebungsplan">
@@ -110,79 +140,75 @@ export function Uebungsplan({ titel }: { titel?: string }) {
           {titel} <button onClick={() => gehe('/plan')}>Ganzer Lernplan</button>
         </h2>
       )}
-      <ul className="themen">
-        {probe && (
-          <li style={modulFarbe(probe.modul)} className={probeFertig ? 'fertig' : undefined}>
-            <span className="titel">
-              <strong>{probe.titel}</strong>
-              <small>
-                {name(probe.modul)} · Probeklausur, mit Auswertung ca. {probe.minuten} Min.
-              </small>
-            </span>
-            {probeFertig ? (
-              <span className="erledigt">Erledigt</span>
-            ) : (
-              <button className="knopf farbig" onClick={() => gehe(`/klausur/${probe.id}`)}>
-                Öffnen
-              </button>
-            )}
-          </li>
-        )}
-        {heute.lesen.map((s) => (
-          <li key={s.id} style={modulFarbe(s.modul)} className={l.stand.gelesen.has(s.id) ? 'fertig' : undefined}>
-            <span className="titel">
-              <strong>{l.inhalte.themaTitel(s.modul, s.thema)}</strong>
-              <small>
-                {name(s.modul)} · neues Thema, Skript ca. {s.minuten} Min.
-              </small>
-            </span>
-            {l.stand.gelesen.has(s.id) ? (
-              <span className="erledigt">Gelesen</span>
-            ) : (
-              <button className="knopf" onClick={() => gehe(`/skript?modul=${s.modul}&thema=${encodeURIComponent(s.thema)}`)}>
-                Lesen
-              </button>
-            )}
-          </li>
-        ))}
-        {heute.bloecke.map((b) => {
-          const { fragen, aufgaben } = blockStand(b, l.stand, jetzt)
-          const ziel = `modul=${b.modul}&thema=${encodeURIComponent(b.thema)}`
-          const offeneFragen = fragen.gesamt - fragen.fertig
-          const naechste = b.aufgaben.find((id) => !heuteErledigt(l.stand.aufgaben.get(id)?.zeit, jetzt))
-          const offeneAufgaben = aufgaben.gesamt - aufgaben.fertig
-          const fertig = offeneFragen === 0 && offeneAufgaben === 0
-          return (
-            <li key={`${b.modul}-${b.thema}`} style={modulFarbe(b.modul)} className={fertig ? 'fertig' : undefined}>
-              <span className="titel">
-                <strong>{l.inhalte.themaTitel(b.modul, b.thema)}</strong>
-                <small>
-                  {name(b.modul)} · ca. {Math.round(b.minuten)} Min.{b.schwach && ' · Schwachstelle'}
-                </small>
-              </span>
-              {offeneFragen > 0 && (
-                <button className="knopf" onClick={() => gehe(`/quiz?${ziel}&anzahl=${offeneFragen}`)}>
-                  {offeneFragen === 1 ? '1 Frage' : `${offeneFragen} Fragen`}
-                </button>
+      {heute.module.map((m) => {
+        const eigene = offen.filter((s) => s.modul === m.modul)
+        const probe = eigene.filter((s) => s.art === 'probeklausur')
+        const karten = eigene.filter((s) => s.art === 'wiederholen')
+        return (
+          <section key={m.modul} style={modulFarbe(m.modul)}>
+            <h3>{name(m.modul)}</h3>
+            <ul className="themen">
+              {m.probeklausur && (
+                <li className={probe.length === 0 ? 'fertig' : undefined}>
+                  <span className="titel">
+                    <strong>{m.probeklausur.titel}</strong>
+                    <small>Probeklausur, mit Auswertung ca. {m.probeklausur.minuten} Min.</small>
+                  </span>
+                  {probe.length === 0 ? <span className="erledigt">Erledigt</span> : knoepfe(probe)}
+                </li>
               )}
-              {naechste && (
-                <button className="knopf" onClick={() => gehe(`/aufgaben?${ziel}&id=${naechste}`)}>
-                  {offeneAufgaben === 1 ? '1 Aufgabe' : `${offeneAufgaben} Aufgaben`}
-                </button>
+              {(m.wiederholungen > 0 || karten.length > 0) && (
+                <li className={karten.length === 0 ? 'fertig' : undefined}>
+                  <span className="titel">
+                    <strong>Wiederholen</strong>
+                    <small>{karten.length === 0 ? 'Alle fälligen Karten' : schrittText(karten[0]).replace(' wiederholen', '')}</small>
+                  </span>
+                  {karten.length === 0 ? <span className="erledigt">Erledigt</span> : knoepfe(karten)}
+                </li>
               )}
-              {fertig && <span className="erledigt">Erledigt</span>}
-            </li>
-          )
-        })}
-      </ul>
+              {m.themen.map((t) => {
+                const schritte = eigene.filter((s) => s.thema === t.thema)
+                return (
+                  <li key={t.thema} className={schritte.length === 0 ? 'fertig' : undefined}>
+                    <span className="titel">
+                      <strong>{l.inhalte.themaTitel(m.modul, t.thema)}</strong>
+                      <small>
+                        {t.neu ? 'Neues Thema' : 'Vertiefen'}
+                        {t.schwach && ' · Schwachstelle'}
+                      </small>
+                    </span>
+                    {schritte.length === 0 ? <span className="erledigt">Erledigt</span> : knoepfe(schritte)}
+                  </li>
+                )
+              })}
+              {m.klausurMorgen && (
+                <li>
+                  <span className="titel">
+                    <strong>Morgen ist die Klausur</strong>
+                    <small>Sieh dir Skripte und Aufgaben an, bei denen du noch unsicher bist.</small>
+                  </span>
+                  <button className="knopf" onClick={() => gehe(`/modul/${m.modul}`)}>
+                    Zum Modul
+                  </button>
+                </li>
+              )}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-function ueberschrift(faellig: number, neu: number, entwuerfe: number): string {
-  const karten = (n: number) => (n === 1 ? 'Karte' : 'Karten')
-  if (faellig > 0 && neu > 0) return `${faellig} ${karten(faellig)} fällig, ${neu} neu`
-  if (faellig > 0) return `${faellig} ${karten(faellig)} fällig`
-  if (neu > 0) return neu === 1 ? '1 neue Karte' : `${neu} neue Karten`
-  return entwuerfe > 0 ? 'Neue Entwürfe' : 'Alles erledigt'
+function ueberschrift(heute: Plantag | undefined, schritte: Schritt[], entwuerfe: number): string {
+  if (heute?.klausuren.length) return 'Heute ist Klausur'
+  if (heute?.menge === 0) return 'Heute ist frei'
+  if (schritte.length === 0) return entwuerfe > 0 ? 'Neue Entwürfe' : heute ? 'Geschafft für heute' : 'Alles erledigt'
+  const alle = heute!.module.reduce((n, m) => n + m.themen.length, 0)
+  const offen = new Set(schritte.filter((s) => s.thema).map((s) => `${s.modul}/${s.thema}`)).size
+  const probe = schritte.some((s) => s.art === 'probeklausur')
+  if (offen === 0) return probe ? 'Heute Probeklausur' : 'Heute wiederholen'
+  if (offen < alle) return `Noch ${offen} von ${alle} Themen`
+  const text = alle === 1 ? '1 Thema' : `${alle} Themen`
+  return probe ? `Heute Probeklausur und ${text}` : `Heute ${text}`
 }

@@ -46,13 +46,14 @@ export function kalender(plan: Plan, klausuren: Klausuren, uhrzeit: string, jetz
   const [h, m] = uhrzeit.split(':').map(Number)
   const termine: Termin[] = []
   for (const t of plan.tage) {
+    const probe = t.module.find((m) => m.probeklausur)
     const beginn = new Date(t.datum.getFullYear(), t.datum.getMonth(), t.datum.getDate(), h, m)
     if (t.minuten === 0 || beginn <= jetzt) continue
     termine.push({
       uid: `lernen-${tagName(t.datum)}`,
       beginn,
       ende: new Date(beginn.getTime() + Math.max(15, Math.ceil(t.minuten / 15) * 15) * 60_000),
-      titel: t.probeklausur ? `Lernen: Probeklausur ${name(t.probeklausur.modul)}` : 'Lernen',
+      titel: probe ? `Lernen: Probeklausur ${name(probe.modul)}` : `Lernen: ${t.module.map((m) => name(m.modul)).join(', ')}`,
       beschreibung: `Was heute dran ist, steht in der Lernzentrale: ${adresse}`,
       vorher: [10],
     })

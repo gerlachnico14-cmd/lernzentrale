@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { useLager } from './daten/lager'
+import { lager, useLager } from './daten/lager'
 import { lernliste } from './daten/lernstand'
 import { istModul, MODULE, modulVon } from './daten/typen'
 import { gehe, useOrt } from './ort'
@@ -42,7 +42,7 @@ export function App({ update }: { update?: () => void }) {
   const thema = suche.get('thema') ?? undefined
   const pdf = suche.get('pdf')
   // Andere Auswahl heißt neue Runde, sonst bliebe der alte Zählerstand stehen.
-  const auswahl = `${modul}/${thema}`
+  const auswahl = `${modul}/${thema}/${suche.get('nur')}`
 
   const meldungen = (
     <>
@@ -75,7 +75,7 @@ export function App({ update }: { update?: () => void }) {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}
-        {pfad[0] === 'lernen' ? <Lernen key={auswahl} modul={modul} thema={thema} /> : <Quiz key={auswahl} modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
+        {pfad[0] === 'lernen' ? <Lernen key={auswahl} modul={modul} thema={thema} nurFaellig={suche.get('nur') === 'faellig'} /> : <Quiz key={auswahl} modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
       </>
     )
   } else {
@@ -118,10 +118,12 @@ export function App({ update }: { update?: () => void }) {
 function Leiste({ aktiv }: { aktiv: string[] }) {
   const l = useLager()
   const liste = lernliste(l.inhalte.karten(), l.stand, new Date())
+  const plan = lager.plan()
   const faellig = new Map<string, number>()
   for (const k of liste.faellig) {
     const m = modulVon(k.id)!
-    faellig.set(m, (faellig.get(m) ?? 0) + 1)
+    // Die Karten der anderen Module warten, bis ihr Tag im Lernplan kommt.
+    if (plan.tage.length === 0 || plan.tage[0].module.some((t) => t.modul === m)) faellig.set(m, (faellig.get(m) ?? 0) + 1)
   }
   const module = [...MODULE].sort((a, b) => {
     const za = l.stand.klausurZeit(a.id) ?? Infinity
