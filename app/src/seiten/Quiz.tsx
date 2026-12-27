@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lager, useLager } from '../daten/lager'
+import { reihum } from '../daten/lernstand'
 import { modulVon, type Eintrag, type McFrage, type ModulId, type OffeneFrage } from '../daten/typen'
 import { useOrt, zurueck } from '../ort'
 import { Bearbeiten } from '../teile/Bearbeiten'
@@ -9,7 +10,7 @@ import { Text } from '../teile/Text'
 const RUNDE = 10
 type Frage = McFrage | OffeneFrage
 
-export function Quiz({ modul, thema, anzahl = RUNDE }: { modul?: ModulId; thema?: string; anzahl?: number }) {
+export function Quiz({ modul, thema, themen, anzahl = RUNDE }: { modul?: ModulId; thema?: string; themen?: string[]; anzahl?: number }) {
   const l = useLager()
   const [runde, setRunde] = useState(0)
   const [stelle, setStelle] = useState(0)
@@ -20,7 +21,8 @@ export function Quiz({ modul, thema, anzahl = RUNDE }: { modul?: ModulId; thema?
       (e.typ === 'mc' || e.typ === 'offen') &&
       l.stand.statusVon(e.id) === 'angenommen' &&
       (!modul || modulVon(e.id) === modul) &&
-      (!thema || e.thema === thema),
+      (!thema || e.thema === thema) &&
+      (!themen || themen.includes(e.thema)),
   )
 
   // Auswahl einmal je Runde festlegen: erst ungesehene, dann zuletzt falsche, dann am längsten nicht gesehene.
@@ -29,7 +31,8 @@ export function Quiz({ modul, thema, anzahl = RUNDE }: { modul?: ModulId; thema?
       const q = l.stand.quiz.get(f.id)
       return !q ? '0' : (q.zuletztRichtig ? '2' : '1') + q.zuletzt
     }
-    return [...fragen]
+    // Mehrere Themen eines Moduls kommen gemischt.
+    return (modul && !thema ? reihum(fragen, (f) => f.thema) : fragen)
       .map((f) => ({ id: f.id, rang: rang(f) }))
       .sort((a, b) => (a.rang < b.rang ? -1 : a.rang > b.rang ? 1 : 0))
       .slice(0, runde === 0 ? Math.min(anzahl, RUNDE) : RUNDE)
@@ -38,7 +41,7 @@ export function Quiz({ modul, thema, anzahl = RUNDE }: { modul?: ModulId; thema?
 
   useEffect(() => () => void lager.gleicheAb(), [])
 
-  const beenden = () => zurueck(modul ? `/modul/${modul}` : '/')
+  const beenden = () => zurueck(modul ? `/modul/${modul}/quiz` : '/')
   const frage = fragen.find((f) => f.id === auswahl[stelle])
   const ende = stelle >= auswahl.length
 

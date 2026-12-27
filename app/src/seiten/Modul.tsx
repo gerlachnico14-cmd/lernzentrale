@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { erreicht, summe, teileVon } from '../daten/klausur'
 import { lager, useLager } from '../daten/lager'
 import { lernliste } from '../daten/lernstand'
-import { MODULE, type Aufgabe, type Datei, type Karte, type ModulId, type Probeklausur, type Video } from '../daten/typen'
+import { anteil, prozentVon, type Anteil } from '../daten/statistik'
+import { MODULE, type Aufgabe, type Datei, type Eintrag, type Karte, type ModulId, type Probeklausur, type Video } from '../daten/typen'
 import { gehe, oeffnePdf } from '../ort'
 import { Ablage } from '../teile/Ablage'
-import { Leer, modulFarbe, tageBis, terminText } from '../teile/Kleinteile'
+import { Leer, modulFarbe, tageBis, terminText, Zeile } from '../teile/Kleinteile'
 import { ERGEBNIS, zahl } from './Aufgaben'
 
 const GRUPPEN: [Datei['gruppe'], string][] = [
@@ -14,7 +15,16 @@ const GRUPPEN: [Datei['gruppe'], string][] = [
   ['sonstiges', 'Sonstiges'],
 ]
 
-export function Modul({ id, reiter }: { id: ModulId; reiter: string }) {
+const BEREICHE: [string, string][] = [
+  ['skript', 'Skript'],
+  ['karten', 'Karteikarten'],
+  ['quiz', 'Quiz'],
+  ['aufgaben', 'Aufgaben & Probeklausuren'],
+  ['dateien', 'Dateien'],
+]
+
+/** Ein Modul, aufgeteilt nach der Art zu lernen. `themen` ist die Auswahl für Karten und Quiz. */
+export function Modul({ id, reiter, themen }: { id: ModulId; reiter: string; themen?: string[] }) {
   const l = useLager()
   const modul = MODULE.find((m) => m.id === id)!
   const klausur = l.stand.klausuren[id]
@@ -22,8 +32,8 @@ export function Modul({ id, reiter }: { id: ModulId; reiter: string }) {
   const entwuerfe = eintraege.filter((e) => l.stand.statusVon(e.id) === 'entwurf').length
   const dateien = l.inhalte.dateienVon(id)
   const angenommen = eintraege.filter((e) => l.stand.statusVon(e.id) === 'angenommen')
-  const aufgaben = angenommen.filter((e): e is Aufgabe => e.typ === 'aufgabe')
-  const klausuren = angenommen.filter((e): e is Probeklausur => e.typ === 'klausur')
+  // Die Probeklausuren hatten früher einen eigenen Bereich.
+  const bereich = reiter === 'klausur' ? 'aufgaben' : reiter
 
   return (
     <div className="modul" style={modulFarbe(id)}>
@@ -37,39 +47,36 @@ export function Modul({ id, reiter }: { id: ModulId; reiter: string }) {
         )}
       </header>
       <nav className="reiter">
-        <button aria-current={reiter === 'themen'} onClick={() => gehe(`/modul/${id}`, true)}>
-          Lernen
-        </button>
-        {(aufgaben.length > 0 || reiter === 'aufgaben') && (
-          <button aria-current={reiter === 'aufgaben'} onClick={() => gehe(`/modul/${id}/aufgaben`, true)}>
-            Aufgaben <small>{aufgaben.length}</small>
+        {BEREICHE.map(([name, titel]) => (
+          <button key={name} aria-current={bereich === name} onClick={() => gehe(`/modul/${id}${name === 'skript' ? '' : `/${name}`}`, true)}>
+            {titel}
           </button>
-        )}
-        {(klausuren.length > 0 || reiter === 'klausur') && (
-          <button aria-current={reiter === 'klausur'} onClick={() => gehe(`/modul/${id}/klausur`, true)}>
-            Probeklausur <small>{klausuren.length}</small>
-          </button>
-        )}
-        <button aria-current={reiter === 'dateien'} onClick={() => gehe(`/modul/${id}/dateien`, true)}>
-          Dateien {dateien.length > 0 && <small>{dateien.length}</small>}
-        </button>
+        ))}
         {entwuerfe > 0 && (
           <button onClick={() => gehe(`/vorschau?modul=${id}`)}>
             Entwürfe <small>{entwuerfe}</small>
           </button>
         )}
       </nav>
-      {reiter === 'dateien' ? (
+      {bereich === 'dateien' ? (
         <>
           <Dateien dateien={dateien} />
           <Ablage modul={id} />
         </>
-      ) : reiter === 'aufgaben' ? (
-        <Aufgabenliste id={id} aufgaben={aufgaben} />
-      ) : reiter === 'klausur' ? (
-        <Klausurliste klausuren={klausuren} />
+      ) : angenommen.length === 0 ? (
+        <Leer titel={eintraege.length > 0 ? 'Noch nichts angenommen' : 'Noch keine Lerninhalte'}>
+          <p>
+            {eintraege.length > 0
+              ? 'Sieh dir die Entwürfe an und nimm an, was du lernen willst.'
+              : 'Neue Themen erscheinen hier nach dem Abgleich als Entwurf.'}
+          </p>
+        </Leer>
+      ) : bereich === 'aufgaben' ? (
+        <Uebungen id={id} eintraege={angenommen} />
+      ) : bereich === 'karten' || bereich === 'quiz' ? (
+        <Themenwahl key={bereich} id={id} art={bereich} eintraege={angenommen} gewaehlt={themen} />
       ) : (
-        <Themen id={id} />
+        <Skripte id={id} eintraege={angenommen} />
       )}
     </div>
   )
@@ -81,87 +88,182 @@ function tageText(tage: number): string {
   return tage === 1 ? 'morgen' : `in ${tage} Tagen`
 }
 
-function Themen({ id }: { id: ModulId }) {
+/** Alle Themen mit ihrem Skript. Ein Tippen öffnet es. */
+function Skripte({ id, eintraege }: { id: ModulId; eintraege: Eintrag[] }) {
   const { inhalte, stand } = useLager()
-  const jetzt = new Date()
-  const angenommen = inhalte.eintraege.filter((e) => e.typ !== 'klausur' && e.id.startsWith(`${id}-`) && stand.statusVon(e.id) === 'angenommen')
-  const themen = [...new Set(angenommen.map((e) => e.thema))]
-
+  const themen = [...new Set(eintraege.filter((e) => e.typ !== 'klausur').map((e) => e.thema))].flatMap((thema) => {
+    const skript = eintraege.find((e) => e.typ === 'skript' && e.thema === thema)
+    const videos = inhalte.videos(id, thema)
+    return skript || videos.length > 0 ? [{ thema, skript, videos }] : []
+  })
+  const skripte = themen.flatMap((t) => t.skript ?? [])
+  const gelesen = skripte.filter((s) => stand.gelesen.has(s.id)).length
   if (themen.length === 0) {
-    const wartet = inhalte.eintraege.some((e) => e.id.startsWith(`${id}-`))
     return (
-      <Leer titel={wartet ? 'Noch nichts angenommen' : 'Noch keine Lerninhalte'}>
-        <p>
-          {wartet
-            ? 'Sieh dir die Entwürfe an und nimm an, was du lernen willst.'
-            : 'Neue Themen erscheinen hier nach dem Abgleich als Entwurf.'}
-        </p>
+      <Leer titel="Noch kein Skript">
+        <p>Neue Skripte erscheinen zuerst unter den Entwürfen.</p>
+      </Leer>
+    )
+  }
+  return (
+    <>
+      <p className="gedaempft stand">
+        {gelesen} von {skripte.length} gelesen, {prozentVon(gelesen, skripte.length)} %
+      </p>
+      <ul>
+        {themen.map(({ thema, skript, videos }) => (
+          <Zeile
+            key={thema}
+            titel={inhalte.themaTitel(id, thema)}
+            text={!skript ? 'Kein Skript' : stand.gelesen.has(skript.id) ? 'Gelesen' : 'Noch nicht gelesen'}
+            ziel={skript && `/skript?modul=${id}&thema=${encodeURIComponent(thema)}`}
+          >
+            {videos.length > 0 && <Videos videos={videos} />}
+          </Zeile>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/**
+ * Themen für eine Karten- oder Quizrunde, jedes mit seinem Stand in Prozent. Die Auswahl steht in der
+ * Adresse, damit sie nach der Runde noch da ist. Ohne Auswahl sind alle Themen dabei.
+ */
+function Themenwahl({ id, art, eintraege, gewaehlt }: { id: ModulId; art: 'karten' | 'quiz'; eintraege: Eintrag[]; gewaehlt?: string[] }) {
+  const { inhalte, stand } = useLager()
+  const passend = eintraege.filter((e) => (art === 'karten' ? e.typ === 'karte' : e.typ === 'mc' || e.typ === 'offen'))
+  const themen = [...new Set(passend.map((e) => e.thema))]
+  if (themen.length === 0) {
+    return (
+      <Leer titel={art === 'karten' ? 'Noch keine Karteikarten' : 'Noch keine Quizfragen'}>
+        <p>Neue Inhalte erscheinen zuerst unter den Entwürfen.</p>
       </Leer>
     )
   }
 
-  const zeile = (titel: string, thema?: string) => {
-    const teil = thema ? angenommen.filter((e) => e.thema === thema) : angenommen
-    const karten = teil.filter((e): e is Karte => e.typ === 'karte')
-    const aufgaben = teil.filter((e) => e.typ === 'aufgabe').length
-    const fragen = teil.filter((e) => e.typ === 'mc' || e.typ === 'offen').length
-    const skript = thema ? teil.find((e) => e.typ === 'skript') : undefined
-    const liste = lernliste(karten, stand, jetzt)
-    const videos = thema ? inhalte.videos(id, thema) : []
-    const zusatz = thema ? `&thema=${encodeURIComponent(thema)}` : ''
-    return (
-      <li key={thema ?? 'alle'} className={thema ? undefined : 'alle'}>
-        <span className="titel">
-          <strong>{titel}</strong>
-          <small>
-            {liste.faellig.length} fällig · {liste.neu.length} neu · {karten.length} Karten
-            {skript && stand.gelesen.has(skript.id) && ' · Skript gelesen'}
-          </small>
-        </span>
-        {skript && (
-          <button className="knopf" onClick={() => gehe(`/skript?modul=${id}${zusatz}`)}>
-            Skript
-          </button>
-        )}
-        <button className="knopf farbig" disabled={karten.length === 0} onClick={() => gehe(`/lernen?modul=${id}${zusatz}`)}>
-          Karten
-        </button>
-        <button className="knopf" disabled={fragen === 0} onClick={() => gehe(`/quiz?modul=${id}${zusatz}`)}>
-          Quiz <small>{fragen}</small>
-        </button>
-        {aufgaben > 0 && (
-          <button className="knopf" onClick={() => gehe(`/aufgaben?modul=${id}${zusatz}`)}>
-            Aufgaben <small>{aufgaben}</small>
-          </button>
-        )}
-        {videos.length > 0 && <Videos videos={videos} />}
-      </li>
-    )
+  const dabei = themen.filter((t) => !gewaehlt || gewaehlt.includes(t))
+  const alle = dabei.length === themen.length
+  const suche = (auswahl: string[]) => (auswahl.length === themen.length ? '' : `themen=${auswahl.map(encodeURIComponent).join(',')}`)
+  const waehle = (auswahl: string[]) => {
+    const s = suche(auswahl)
+    gehe(`/modul/${id}/${art}${s && `?${s}`}`, true)
   }
+  const runde = passend.filter((e) => dabei.includes(e.thema))
+  const liste = lernliste(runde.filter((e): e is Karte => e.typ === 'karte'), stand, new Date())
+  const inhalt =
+    art === 'quiz'
+      ? `${runde.length} Fragen, je Runde 10`
+      : liste.faellig.length + liste.neu.length === 0
+        ? 'Gerade ist nichts fällig.'
+        : `${liste.faellig.length} fällig, ${liste.neu.length} neu`
 
   return (
-    <ul className="themen">
-      {themen.length > 1 && zeile('Alle Themen')}
-      {themen.map((t) => zeile(inhalte.themaTitel(id, t), t))}
-    </ul>
+    <div className="themenwahl">
+      <p className="gedaempft">
+        Wähle die Themen, die gemischt werden sollen. „Gekonnt“ heißt: {art === 'karten' ? 'zuletzt mit „Gut“ oder „Leicht“ bewertet' : 'zuletzt richtig beantwortet'}.
+      </p>
+      <Wahl titel="Alle Themen" stand={anteil(passend, stand)} an={alle} teils={!alle && dabei.length > 0} wechsle={() => waehle(alle ? [] : themen)} />
+      <ul>
+        {themen.map((t) => (
+          <li key={t}>
+            <Wahl
+              titel={inhalte.themaTitel(id, t)}
+              stand={anteil(
+                passend.filter((e) => e.thema === t),
+                stand,
+              )}
+              an={dabei.includes(t)}
+              wechsle={() => waehle(themen.filter((x) => (x === t ? !dabei.includes(t) : dabei.includes(x))))}
+            />
+          </li>
+        ))}
+      </ul>
+      <footer className="startleiste">
+        <span>
+          <strong>{alle ? 'Alle Themen' : dabei.length === 0 ? 'Kein Thema' : dabei.length === 1 ? '1 Thema' : `${dabei.length} Themen`}</strong>
+          <small>{dabei.length === 0 ? 'Wähle mindestens eines aus.' : inhalt}</small>
+        </span>
+        <button
+          className="knopf farbig gross"
+          disabled={dabei.length === 0}
+          onClick={() => gehe(`/${art === 'karten' ? 'lernen' : 'quiz'}?${[`modul=${id}`, suche(dabei)].filter(Boolean).join('&')}`)}
+        >
+          {art === 'karten' ? 'Karten lernen' : 'Quiz starten'}
+        </button>
+      </footer>
+    </div>
   )
 }
 
-function Aufgabenliste({ id, aufgaben }: { id: ModulId; aufgaben: Aufgabe[] }) {
+function Wahl({ titel, stand, an, teils = false, wechsle }: { titel: string; stand: Anteil; an: boolean; teils?: boolean; wechsle: () => void }) {
+  const gemacht = prozentVon(stand.gemacht, stand.gesamt)
+  const gekonnt = prozentVon(stand.gekonnt, stand.gesamt)
+  return (
+    <label className="wahl">
+      <input
+        type="checkbox"
+        checked={an}
+        ref={(feld) => {
+          if (feld) feld.indeterminate = teils
+        }}
+        onChange={wechsle}
+      />
+      <span>
+        <strong>{titel}</strong>
+        <small>
+          {gemacht} % gemacht, {gekonnt} % gekonnt
+        </small>
+        <span className="balken" aria-hidden>
+          <span className="gemacht" style={{ width: `${gemacht}%` }} />
+          <span style={{ width: `${gekonnt}%` }} />
+        </span>
+      </span>
+    </label>
+  )
+}
+
+/** Probeklausuren und einzelne Aufgaben in einer Liste */
+function Uebungen({ id, eintraege }: { id: ModulId; eintraege: Eintrag[] }) {
   const { inhalte, stand } = useLager()
-  if (aufgaben.length === 0) {
+  const klausuren = eintraege.filter((e): e is Probeklausur => e.typ === 'klausur')
+  const aufgaben = eintraege.filter((e): e is Aufgabe => e.typ === 'aufgabe')
+  if (klausuren.length + aufgaben.length === 0) {
     return (
       <Leer titel="Noch keine Aufgaben">
-        <p>Neue Aufgaben erscheinen zuerst unter den Entwürfen.</p>
+        <p>Neue Aufgaben und Probeklausuren erscheinen zuerst unter den Entwürfen.</p>
       </Leer>
     )
   }
   const allein = aufgaben.filter((a) => stand.aufgaben.get(a.id)?.ergebnis === 'allein').length
   return (
     <>
-      <p className="gedaempft stand">
-        {allein} von {aufgaben.length} allein geschafft
-      </p>
+      {klausuren.length > 0 && (
+        <section className="dateien">
+          <h2>Probeklausuren</h2>
+          <ul>
+            {klausuren.map((k) => {
+              const bester = Math.max(-1, ...(stand.klausurErgebnisse.get(k.id) ?? []).map((v) => erreicht(k, v.punkte)))
+              return (
+                <li key={k.id}>
+                  <button onClick={() => gehe(`/klausur/${k.id}`)}>
+                    <strong>{k.titel}</strong>
+                    <small>
+                      {k.minuten} Minuten · {zahl(summe(teileVon(k)))} Punkte
+                      {bester >= 0 && ` · bestes Ergebnis ${zahl(bester)}`}
+                    </small>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+      {aufgaben.length > 0 && (
+        <p className="gedaempft stand">
+          Aufgaben: {allein} von {aufgaben.length} allein geschafft, {prozentVon(allein, aufgaben.length)} %
+        </p>
+      )}
       {[...new Set(aufgaben.map((a) => a.thema))].map((thema) => (
         <section key={thema} className="dateien">
           <h2>{inhalte.themaTitel(id, thema)}</h2>
@@ -186,39 +288,6 @@ function Aufgabenliste({ id, aufgaben }: { id: ModulId; aufgaben: Aufgabe[] }) {
         </section>
       ))}
     </>
-  )
-}
-
-function Klausurliste({ klausuren }: { klausuren: Probeklausur[] }) {
-  const { stand } = useLager()
-  if (klausuren.length === 0) {
-    return (
-      <Leer titel="Noch keine Probeklausur">
-        <p>Neue Probeklausuren erscheinen zuerst unter den Entwürfen.</p>
-      </Leer>
-    )
-  }
-  return (
-    <ul className="themen">
-      {klausuren.map((k) => {
-        const gesamt = summe(teileVon(k))
-        const bester = Math.max(-1, ...(stand.klausurErgebnisse.get(k.id) ?? []).map((v) => erreicht(k, v.punkte)))
-        return (
-          <li key={k.id}>
-            <span className="titel">
-              <strong>{k.titel}</strong>
-              <small>
-                {k.minuten} Minuten · {zahl(gesamt)} Punkte
-                {bester >= 0 && ` · bestes Ergebnis ${zahl(bester)} Punkte`}
-              </small>
-            </span>
-            <button className="knopf farbig" onClick={() => gehe(`/klausur/${k.id}`)}>
-              Öffnen
-            </button>
-          </li>
-        )
-      })}
-    </ul>
   )
 }
 

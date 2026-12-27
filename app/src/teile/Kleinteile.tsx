@@ -174,7 +174,7 @@ export function Auswahl<T extends string | number | boolean>({ titel, name, aktu
 }
 
 /** Eine ganze Zeile zum Antippen, zum Beispiel ein Thema. Ohne Ziel ist sie nur Text. */
-export function Zeile({ titel, text, fertig, dran, ziel }: { titel: string; text: string; fertig?: boolean; dran?: boolean; ziel?: string }) {
+export function Zeile({ titel, text, fertig, dran, ziel, children }: { titel: string; text: string; fertig?: boolean; dran?: boolean; ziel?: string; children?: ReactNode }) {
   return (
     <li>
       <button className={`zeile${fertig ? ' fertig' : ''}${dran ? ' dran' : ''}`} disabled={!ziel} onClick={() => ziel && gehe(ziel)}>
@@ -189,6 +189,7 @@ export function Zeile({ titel, text, fertig, dran, ziel }: { titel: string; text
           </span>
         )}
       </button>
+      {children}
     </li>
   )
 }

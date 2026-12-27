@@ -2,7 +2,7 @@ import { createEmptyCard } from 'ts-fsrs'
 import { useEffect, useState } from 'react'
 import { lager, NEU_PRO_TAG, useLager } from '../daten/lager'
 import { geplanteKarten } from '../daten/lernplan'
-import { abstandText, bewerte, lernliste } from '../daten/lernstand'
+import { abstandText, bewerte, lernliste, reihum } from '../daten/lernstand'
 import { modulVon, type ModulId, type Note } from '../daten/typen'
 import { useOrt, zurueck } from '../ort'
 import { Bearbeiten } from '../teile/Bearbeiten'
@@ -16,7 +16,11 @@ const NOTEN: [Note, string, string][] = [
   [4, 'Leicht', 'leicht'],
 ]
 
-export function Lernen({ modul, thema, nurFaellig = false }: { modul?: ModulId; thema?: string; nurFaellig?: boolean }) {
+/** Wer selbst ein Modul oder Thema auswählt, bekommt mindestens so viele neue Karten, auch über der Tagesgrenze. */
+const NEU_JE_RUNDE = 20
+
+/** Kartenrunde für ein Thema, für mehrere ausgewählte Themen eines Moduls (`themen`) oder für den heutigen Tag. */
+export function Lernen({ modul, thema, themen, nurFaellig = false }: { modul?: ModulId; thema?: string; themen?: string[]; nurFaellig?: boolean }) {
   const l = useLager()
   const { suche } = useOrt()
   const pdfOffen = suche.has('pdf')
@@ -26,7 +30,7 @@ export function Lernen({ modul, thema, nurFaellig = false }: { modul?: ModulId; 
   const [bearbeiten, setBearbeiten] = useState(false)
   const [speichert, setSpeichert] = useState(false)
   /** Wer weitere neue Karten will, erhöht damit die Zahl für heute. */
-  const [ziel, setZiel] = useState(0)
+  const [ziel, setZiel] = useState(() => (modul ? l.stand.neuePro(new Date()) + NEU_JE_RUNDE : 0))
   const [verlauf, setVerlauf] = useState<{ ereignis: string; karte: string }[]>([])
 
   // Ohne Auswahl kommen nur die Module dran, die der Lernplan für heute vorsieht.
@@ -35,13 +39,14 @@ export function Lernen({ modul, thema, nurFaellig = false }: { modul?: ModulId; 
   // Wichtige Themen zuerst, sonst in der Reihenfolge der Unterlagen.
   const karten = l.inhalte
     .karten()
-    .filter((k) => (modul ? modulVon(k.id) === modul : !heute || heute.includes(modulVon(k.id)!)) && (!thema || k.thema === thema))
+    .filter((k) => (modul ? modulVon(k.id) === modul : !heute || heute.includes(modulVon(k.id)!)) && (!thema || k.thema === thema) && (!themen || themen.includes(k.thema)))
     .sort((a, b) => l.inhalte.gewicht(b) - l.inhalte.gewicht(a))
   const liste = lernliste(karten, l.stand, jetzt)
   const heuteNeu = l.stand.neuePro(jetzt)
   // Zuerst die neuen Karten aus dem Lernplan. Wer selbst ein Modul öffnet, bekommt bis zur eingestellten Grenze weitere.
   const geplant = geplanteKarten(lernplan, liste.neu)
-  const alleNeuen = [...new Set([...geplant, ...liste.neu])]
+  // Mehrere Themen eines Moduls kommen gemischt.
+  const alleNeuen = modul && !thema ? reihum(liste.neu, (k) => k.thema) : [...new Set([...geplant, ...liste.neu])]
   const neuFrei = Math.max(geplant.length, heute ? 0 : l.einstellung('neuProTag', NEU_PRO_TAG) - heuteNeu, ziel - heuteNeu)
   const neu = nurFaellig ? [] : alleNeuen.slice(0, neuFrei)
   const reihe = [...liste.faellig, ...neu, ...liste.gleich]
@@ -94,7 +99,7 @@ export function Lernen({ modul, thema, nurFaellig = false }: { modul?: ModulId; 
     setOffen(true)
   }
 
-  const beenden = () => zurueck(modul && !nurFaellig ? `/modul/${modul}` : '/')
+  const beenden = () => zurueck(modul && !nurFaellig ? `/modul/${modul}/karten` : '/')
   useTasten(
     {
       ' ': () => (offen ? void werte(3) : setOffen(true)),

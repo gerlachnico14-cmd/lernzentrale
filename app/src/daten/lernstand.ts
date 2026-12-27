@@ -67,6 +67,8 @@ export class Lernstand {
   einstellungen = new Map<string, string | number | boolean>()
   seiten = new Map<string, number>()
   karten = new Map<string, Card>()
+  /** letzte Bewertung je Karte */
+  noten = new Map<string, Note>()
   quiz = new Map<string, QuizStand>()
   /** letztes Ergebnis je Aufgabe */
   aufgaben = new Map<string, { ergebnis: Ergebnis; zeit: string }>()
@@ -118,6 +120,7 @@ export class Lernstand {
           e.eintrag,
           bewerte(vorher ?? createEmptyCard(zeit), zeit, e.note, modul && this.klausurZeit(modul)),
         )
+        this.noten.set(e.eintrag, e.note)
         break
       }
       case 'quiz': {
@@ -234,22 +237,21 @@ export function lernliste(karten: readonly Karte[], stand: Lernstand, jetzt: Dat
     stand.karten.get(a.id)!.due.getTime() - stand.karten.get(b.id)!.due.getTime() || (a.id < b.id ? -1 : 1)
   faellig.sort(nachZeit)
   gleich.sort(nachZeit)
-  return { faellig, neu: mische(neu), gleich }
+  return { faellig, neu: reihum(neu, (k) => modulVon(k.id) ?? ''), gleich }
 }
 
-/** Neue Karten reihum aus den Modulen, innerhalb eines Moduls in gegebener Reihenfolge. */
-function mische(karten: Karte[]): Karte[] {
-  const gruppen = new Map<string, Karte[]>()
-  for (const k of karten) {
-    const m = modulVon(k.id) ?? ''
-    const g = gruppen.get(m)
-    if (g) g.push(k)
-    else gruppen.set(m, [k])
+/** Abwechselnd aus jeder Gruppe, zum Beispiel aus jedem Thema. Innerhalb einer Gruppe bleibt die Reihenfolge. */
+export function reihum<T>(liste: T[], gruppe: (x: T) => string): T[] {
+  const gruppen = new Map<string, T[]>()
+  for (const x of liste) {
+    const g = gruppen.get(gruppe(x))
+    if (g) g.push(x)
+    else gruppen.set(gruppe(x), [x])
   }
-  if (gruppen.size < 2) return karten
+  if (gruppen.size < 2) return liste
   const listen = [...gruppen.values()]
-  const aus: Karte[] = []
-  for (let i = 0; aus.length < karten.length; i++) {
+  const aus: T[] = []
+  for (let i = 0; aus.length < liste.length; i++) {
     for (const l of listen) if (i < l.length) aus.push(l[i])
   }
   return aus

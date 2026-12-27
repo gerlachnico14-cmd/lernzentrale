@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Lernstand, istFaellig, lernliste, maxAbstand } from '../src/daten/lernstand'
+import { Lernstand, istFaellig, lernliste, maxAbstand, reihum } from '../src/daten/lernstand'
+import { anteil, prozentVon } from '../src/daten/statistik'
 import type { Ereignis, EreignisInhalt, Karte, Note } from '../src/daten/typen'
 
 const TAG = 86_400_000
@@ -92,6 +93,43 @@ describe('Wiederholungsplan', () => {
     const a = antwort('2026-12-28T09:00:00.000Z', 'rewe-a-k-001', 1)
     const z = ereignis('2026-12-28T09:00:05.000Z', { art: 'zurueck', ereignis: a.id })
     expect(new Lernstand([a, z], klausuren).karten.size).toBe(0)
+  })
+})
+
+describe('Auswahl von Themen', () => {
+  it('mischt die Themen reihum und behält die Reihenfolge innerhalb eines Themas', () => {
+    expect(reihum(['a1', 'a2', 'a3', 'b1', 'c1', 'c2'], (x) => x[0])).toEqual(['a1', 'b1', 'c1', 'a2', 'c2', 'a3'])
+    expect(reihum(['a1', 'a2'], (x) => x[0])).toEqual(['a1', 'a2'])
+    expect(reihum([], String)).toEqual([])
+  })
+
+  it('zählt gemachte und gekonnte Karten nach der letzten Bewertung, auch nach einer Rücknahme', () => {
+    const karten = ['001', '002', '003', '004'].map((n) => karte(`rewe-a-k-${n}`))
+    const falsch = antwort('2026-12-29T09:00:00.000Z', 'rewe-a-k-001', 1)
+    const alle = [
+      antwort('2026-12-28T09:00:00.000Z', 'rewe-a-k-001', 3),
+      antwort('2026-12-28T09:01:00.000Z', 'rewe-a-k-002', 4),
+      antwort('2026-12-28T09:02:00.000Z', 'rewe-a-k-003', 2),
+      falsch,
+    ]
+    expect(anteil(karten, new Lernstand(alle, klausuren))).toEqual({ gesamt: 4, gemacht: 3, gekonnt: 1 })
+    const zurueck = ereignis('2026-12-29T09:01:00.000Z', { art: 'zurueck', ereignis: falsch.id })
+    expect(anteil(karten, new Lernstand([...alle, zurueck], klausuren))).toEqual({ gesamt: 4, gemacht: 3, gekonnt: 2 })
+  })
+
+  it('zählt Quizfragen nach der letzten Antwort', () => {
+    const fragen = ['001', '002', '003'].map((n) => karte(`rewe-a-q-${n}`))
+    const quiz = (zeit: string, eintrag: string, richtig: boolean) => ereignis(zeit, { art: 'quiz', eintrag, richtig })
+    const stand = new Lernstand([
+      quiz('2026-12-28T09:00:00.000Z', 'rewe-a-q-001', false),
+      quiz('2026-12-28T10:00:00.000Z', 'rewe-a-q-001', true),
+      quiz('2026-12-28T09:01:00.000Z', 'rewe-a-q-002', false),
+    ])
+    expect(anteil(fragen, stand)).toEqual({ gesamt: 3, gemacht: 2, gekonnt: 1 })
+  })
+
+  it('zeigt 0 und 100 Prozent nur, wenn sie genau stimmen', () => {
+    expect([prozentVon(0, 300), prozentVon(1, 300), prozentVon(150, 300), prozentVon(299, 300), prozentVon(300, 300), prozentVon(0, 0)]).toEqual([0, 1, 50, 99, 100, 0])
   })
 })
 

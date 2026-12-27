@@ -18,7 +18,7 @@ export function Klausur({ id }: { id: string }) {
   useEffect(() => void lager.notiz<Versuch>(`klausur:${id}`).then((v) => setVersuch(v ?? null)), [id])
   useEffect(() => () => void lager.gleicheAb(), [])
 
-  const beenden = () => zurueck(modul ? `/modul/${modul}/klausur` : '/')
+  const beenden = () => zurueck(modul ? `/modul/${modul}/aufgaben` : '/')
   if (klausur?.typ !== 'klausur') {
     return (
       <Leer titel="Diese Probeklausur gibt es nicht">

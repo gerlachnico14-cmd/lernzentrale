@@ -41,9 +41,11 @@ export function App({ update }: { update?: () => void }) {
   const wunsch = suche.get('modul') ?? undefined
   const modul = istModul(wunsch) ? wunsch : undefined
   const thema = suche.get('thema') ?? undefined
+  /** Auswahl für Karten und Quiz. Fehlt sie, zählen alle Themen des Moduls. */
+  const themen = suche.get('themen')?.split(',').filter(Boolean)
   const pdf = suche.get('pdf')
   // Andere Auswahl heißt neue Runde, sonst bliebe der alte Zählerstand stehen.
-  const auswahl = `${modul}/${thema}/${suche.get('nur')}`
+  const auswahl = `${modul}/${thema}/${themen}/${suche.get('nur')}`
 
   const meldungen = (
     <>
@@ -76,7 +78,7 @@ export function App({ update }: { update?: () => void }) {
     inhalt = (
       <>
         {l.speicherFehler && meldungen}
-        {pfad[0] === 'lernen' ? <Lernen key={auswahl} modul={modul} thema={thema} nurFaellig={suche.get('nur') === 'faellig'} /> : <Quiz key={auswahl} modul={modul} thema={thema} anzahl={Number(suche.get('anzahl')) || undefined} />}
+        {pfad[0] === 'lernen' ? <Lernen key={auswahl} modul={modul} thema={thema} themen={themen} nurFaellig={suche.get('nur') === 'faellig'} /> : <Quiz key={auswahl} modul={modul} thema={thema} themen={themen} anzahl={Number(suche.get('anzahl')) || undefined} />}
       </>
     )
   } else {
@@ -88,7 +90,7 @@ export function App({ update }: { update?: () => void }) {
           {pfad[0] === 'modul' && istModul(pfad[1]) && pfad[2] === 'thema' && pfad[3] ? (
             <Thema key={pfad.join('/')} modul={pfad[1]} thema={pfad[3]} />
           ) : pfad[0] === 'modul' && istModul(pfad[1]) ? (
-            <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
+            <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'skript'} themen={themen} />
           ) : pfad[0] === 'kalender' ? (
             <Kalender offen={suche.get('tag') ?? undefined} />
           ) : pfad[0] === 'statistik' ? (

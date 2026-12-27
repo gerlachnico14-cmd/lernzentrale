@@ -36,6 +36,32 @@ export interface Statistik {
 /** Schlüssel eines Themas über alle Module */
 export const themaSchluessel = (t: { modul: string; thema: string }): string => `${t.modul}/${t.thema}`
 
+export interface Anteil {
+  gesamt: number
+  /** mindestens einmal beantwortet */
+  gemacht: number
+  /** Karte zuletzt „Gut“ oder „Leicht“, Frage zuletzt richtig */
+  gekonnt: number
+}
+
+/** Wie viele Karten und Fragen schon dran waren und wie viele davon zuletzt gekonnt wurden. */
+export function anteil(eintraege: readonly Eintrag[], stand: Lernstand): Anteil {
+  const aus = { gesamt: eintraege.length, gemacht: 0, gekonnt: 0 }
+  for (const { id } of eintraege) {
+    const note = stand.noten.get(id)
+    const frage = stand.quiz.get(id)
+    if (note !== undefined || frage) aus.gemacht++
+    if ((note ?? 0) >= 3 || frage?.zuletztRichtig) aus.gekonnt++
+  }
+  return aus
+}
+
+/** Ganze Prozent. 0 und 100 stehen nur da, wenn sie genau stimmen. */
+export function prozentVon(teil: number, gesamt: number): number {
+  if (teil === 0 || gesamt === 0) return 0
+  return teil === gesamt ? 100 : Math.min(99, Math.max(1, Math.round((teil / gesamt) * 100)))
+}
+
 const istLernart = (e: Ereignis): e is Extract<Ereignis, { art: keyof typeof PAUSE }> => e.art in PAUSE
 
 export function statistik(inhalte: Inhalte, ereignisse: readonly Ereignis[], stand: Lernstand, jetzt: Date, tage = 14): Statistik {
