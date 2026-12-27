@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kalender } from '../src/daten/kalender'
+import { kalender, wochen } from '../src/daten/kalender'
 import type { Plan, Plantag } from '../src/daten/lernplan'
 
 const tag = (datum: Date, rest: Partial<Plantag> = {}): Plantag => ({ datum, klausuren: [], module: [], minuten: 140, menge: 1, ...rest })
@@ -19,6 +19,20 @@ const klausuren = {
 }
 const ics = kalender(plan, klausuren, '17:30', new Date(2027, 0, 10, 18), 'https://beispiel.test/')
 const flach = ics.replace(/\r\n /g, '')
+
+describe('Kalenderansicht', () => {
+  it('zeigt ganze Wochen ab Montag, auch über den Jahreswechsel, bis zur Woche des letzten Tages', () => {
+    const name = (d: Date) => d.toLocaleDateString('sv-SE')
+    const ansicht = (von: Date, bis: Date) => wochen({ rest: [], tage: [tag(von), tag(bis)] }).map((w) => [w.length, name(w[0]), name(w[6])])
+    // Der 27.12.2026 ist ein Sonntag, der 3.2.2027 ein Mittwoch.
+    const alle = ansicht(new Date(2026, 11, 27), new Date(2027, 1, 3))
+    expect(alle).toHaveLength(7)
+    expect(alle[0]).toEqual([7, '2026-12-21', '2026-12-27'])
+    expect(alle[1]).toEqual([7, '2026-12-28', '2027-01-03'])
+    expect(alle[6]).toEqual([7, '2027-02-01', '2027-02-07'])
+    expect(ansicht(new Date(2027, 1, 1), new Date(2027, 1, 1))).toEqual([[7, '2027-02-01', '2027-02-07']])
+  })
+})
 
 describe('Kalenderdatei', () => {
   it('enthält künftige Lerntage und Klausuren, aber keine freien und vergangenen', () => {

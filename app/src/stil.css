@@ -335,45 +335,11 @@ button:disabled {
   width: 100%;
 }
 
-/* Startseite */
-.start {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-  gap: 32px 48px;
-  align-items: start;
+/* Themen eines Tages */
+.tagesplan section {
+  margin-top: 20px;
 }
-.heute {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-}
-.heute h1 {
-  font-size: 2.2rem;
-}
-.datum {
-  color: var(--leise);
-}
-.uebungsplan {
-  width: 100%;
-}
-.uebungsplan h2 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-}
-.uebungsplan h2 button {
-  min-height: 48px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--leise);
-  text-decoration: underline;
-}
-.uebungsplan section {
-  margin-top: 16px;
-}
-.uebungsplan h3 {
+.tagesplan h3 {
   color: var(--farbe);
 }
 .zeile {
@@ -449,9 +415,42 @@ button:disabled {
 .plan > section {
   margin-top: 36px;
 }
+.plan > .heute {
+  margin-top: 0;
+  max-width: 760px;
+}
+.heute > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.heute > p {
+  margin-top: 16px;
+}
+.legende {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--leise);
+}
+.heute + section .nebeneinander {
+  margin-top: 12px;
+}
+.heute + section .menge select {
+  min-height: 48px;
+}
+.plantage {
+  margin-top: 8px;
+}
 .plan > section > h2 {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rand);
+}
+.plan > section > h2 + p {
+  margin-top: 10px;
 }
 .planrest {
   margin-top: 12px;
@@ -462,9 +461,6 @@ button:disabled {
   gap: 4px 20px;
   padding: 12px 0;
   border-bottom: 1px solid var(--rand);
-}
-.plantag > div:first-child {
-  grid-column: 1 / 3;
 }
 .plantag time strong,
 .plantag time small {
@@ -499,6 +495,84 @@ button:disabled {
   font: inherit;
   font-size: 0.9rem;
 }
+/* Kalender */
+.kalender {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 20px;
+}
+.wochentag {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--leise);
+}
+.kalendertag {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 92px;
+  padding: 6px;
+  border: 1px solid var(--rand);
+  border-radius: 10px;
+  background: var(--flaeche);
+}
+.kalendertag > b {
+  padding-left: 2px;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.leer-tag {
+  border-color: transparent;
+  background: none;
+  color: var(--leise);
+  opacity: 0.6;
+}
+.heute-tag > b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.klausurtag {
+  border-color: var(--farbe);
+}
+.kalendertag[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--tinte);
+}
+.tagmarke {
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--farbe-zart);
+  color: var(--farbe);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tagmarke.klausur {
+  background: var(--farbe);
+  color: var(--auf-farbe);
+}
+.tagmarke.klausur span {
+  display: block;
+}
+.tagdetail {
+  grid-column: 1 / -1;
+  padding: 12px 20px 16px;
+  border: 1px solid var(--rand);
+  border-radius: var(--rund);
+  background: var(--flaeche);
+}
+.tagdetail > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
 .erinnerungen > * + * {
   margin-top: 12px;
 }
@@ -523,6 +597,9 @@ button:disabled {
   padding: 8px 0;
   border-top: 1px solid var(--rand);
   line-height: 1.3;
+}
+.klausuren li:first-child button {
+  border-top: 0;
 }
 .klausuren strong,
 .klausuren span > small {
@@ -1759,7 +1836,6 @@ input[type='checkbox'] {
     position: static;
     flex-wrap: wrap;
   }
-  .start,
   .zweispaltig {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1782,6 +1858,31 @@ input[type='checkbox'] {
   .plantag > .menge {
     grid-column: 2;
     grid-row: 1;
+  }
+  .kalender {
+    gap: 3px;
+  }
+  .kalendertag {
+    min-height: 64px;
+    padding: 4px;
+  }
+  .kalendertag > b {
+    padding: 0;
+    font-size: 0.72rem;
+  }
+  /* Für Text ist kein Platz, die Farben zeigen das Modul. Ein Tippen nennt es. */
+  .tagmarke {
+    height: 7px;
+    padding: 0;
+    background: var(--farbe);
+    color: transparent;
+  }
+  .tagmarke.klausur {
+    height: 20px;
+    color: transparent;
+  }
+  .tagdetail {
+    padding-inline: 12px;
   }
   .themenpunkte li {
     grid-template-columns: minmax(0, 1fr) auto;

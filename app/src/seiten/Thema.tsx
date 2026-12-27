@@ -4,8 +4,8 @@ import { lernliste } from '../daten/lernstand'
 import { MODULE, modulVon, type Karte, type ModulId } from '../daten/typen'
 import { gehe, zurueck } from '../ort'
 import { Leer, modulFarbe, Zeile } from '../teile/Kleinteile'
+import { schrittZiel } from '../teile/Tagesplan'
 import { Videos } from './Modul'
-import { schrittZiel } from './Start'
 
 /** Ein einzelnes Thema: Hier wählt man, ob man liest, Karten lernt, Fragen beantwortet oder Aufgaben rechnet. */
 export function Thema({ modul, thema }: { modul: ModulId; thema: string }) {

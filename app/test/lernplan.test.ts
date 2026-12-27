@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Inhalte } from '../src/daten/inhalte'
-import { blockStand, geplanteKarten, lernplan, offeneSchritte, tagName, type Plan } from '../src/daten/lernplan'
+import { blockFertig, blockStand, geplanteKarten, lernplan, offeneSchritte, tagName, type Plan } from '../src/daten/lernplan'
 import { Lernstand } from '../src/daten/lernstand'
 import type { Eintrag, Ereignis, EreignisInhalt } from '../src/daten/typen'
 
@@ -211,6 +211,30 @@ describe('Lernplan', () => {
     const spaeter = plane([], new Date(2026, 11, 30, 9))
     expect(bloecke(spaeter)[0].karten).toEqual(bloecke(plan)[0].karten)
     expect(spaeter.rest).toEqual([])
+  })
+
+  it('erkennt am nächsten Tag, was geschafft, ausgelassen, angefangen und zusätzlich gelernt wurde', () => {
+    const erledige = (b: ReturnType<typeof bloecke>[number]) => [
+      ...(b.skript ? [ereignis(JETZT, { art: 'gelesen', eintrag: b.skript })] : []),
+      ...lerne(b.karten, JETZT),
+      ...b.fragen.map((eintrag) => ereignis(JETZT, { art: 'quiz', eintrag, richtig: true })),
+      ...b.aufgaben.map((eintrag) => ereignis(JETZT, { art: 'aufgabe', eintrag, ergebnis: 'allein' })),
+    ]
+    // Heute sind zwei Themen dran. Aus späteren Tagen kommt eines ganz dazu, ein weiteres wird nur angefangen.
+    const [geschafft, ausgelassen] = bloecke(plan).filter((b) => b.tag === 0)
+    const [zusatz, angefangen] = bloecke(plan).filter((b) => b.tag > 1 && b.neu)
+    expect(new Set([geschafft, ausgelassen, zusatz, angefangen].map((b) => `${b.modul}/${b.thema}`)).size).toBe(4)
+    const gelernt = [...erledige(geschafft), ...erledige(zusatz), ...lerne(angefangen.karten.slice(0, 5), JETZT)]
+
+    // Schon am selben Tag gilt das zusätzliche Thema als erledigt, das ausgelassene nicht.
+    const { stand } = staende(gelernt, JETZT)
+    expect([geschafft, zusatz, ausgelassen, angefangen].map((b) => blockFertig(b, stand, JETZT))).toEqual([true, true, false, false])
+
+    const morgen = plane(gelernt, new Date(2026, 11, 29, 9))
+    const karten = bloecke(morgen).flatMap((b) => b.karten)
+    for (const k of [...geschafft.karten, ...zusatz.karten, ...angefangen.karten.slice(0, 5)]) expect(karten).not.toContain(k)
+    for (const k of [...ausgelassen.karten, ...angefangen.karten.slice(5)]) expect(karten).toContain(k)
+    expect(morgen.rest).toEqual([])
   })
 
   it('lässt richtig Beantwortetes weg und plant Falsches erneut ein', () => {

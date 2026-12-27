@@ -5,6 +5,16 @@ import type { Klausuren } from './lernstand'
 export const LERNBEGINN = '17:00'
 
 const name = (id: ModulId): string => MODULE.find((m) => m.id === id)!.name
+/** Ganze Wochen von Montag bis Sonntag, von der ersten bis zur letzten Woche des Plans. */
+export function wochen(plan: Plan): Date[][] {
+  const von = plan.tage[0].datum
+  const montag = von.getDate() - ((von.getDay() + 6) % 7)
+  const tag = (n: number) => new Date(von.getFullYear(), von.getMonth(), montag + n)
+  const aus: Date[][] = []
+  while (tag(aus.length * 7) <= plan.tage.at(-1)!.datum) aus.push(Array.from({ length: 7 }, (_, i) => tag(aus.length * 7 + i)))
+  return aus
+}
+
 /** Weltzeit, damit jeder Kalender denselben Zeitpunkt zeigt */
 const zeit = (d: Date): string => d.toISOString().replace(/[-:]|\.\d{3}/g, '')
 const text = (s: string): string => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')

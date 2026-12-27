@@ -5,13 +5,13 @@ import { istModul, MODULE, modulVon } from './daten/typen'
 import { gehe, useOrt } from './ort'
 import { Aufgaben } from './seiten/Aufgaben'
 import { Einstellungen } from './seiten/Einstellungen'
+import { Kalender } from './seiten/Kalender'
 import { Klausur } from './seiten/Klausur'
 import { Lernen } from './seiten/Lernen'
 import { Modul } from './seiten/Modul'
 import { Plan } from './seiten/Plan'
 import { Quiz } from './seiten/Quiz'
 import { Skript, type SkriptAnsicht } from './seiten/Skript'
-import { Start } from './seiten/Start'
 import { Statistik } from './seiten/Statistik'
 import { Thema } from './seiten/Thema'
 import { Vorschau } from './seiten/Vorschau'
@@ -31,7 +31,7 @@ export function App({ update }: { update?: () => void }) {
   }, [design])
 
   // Eine neue Programmversion nur auf Übersichtsseiten laden, nie mitten im Lernen oder während einer Eingabe.
-  const uebersicht = (pfad.length === 0 || ['plan', 'statistik'].includes(pfad[0]) || (pfad[0] === 'modul' && pfad[2] !== 'dateien')) && !suche.has('pdf')
+  const uebersicht = (pfad.length === 0 || ['plan', 'kalender', 'statistik'].includes(pfad[0]) || (pfad[0] === 'modul' && pfad[2] !== 'dateien')) && !suche.has('pdf')
   useEffect(() => {
     if (update && uebersicht) update()
   }, [update, uebersicht])
@@ -89,8 +89,8 @@ export function App({ update }: { update?: () => void }) {
             <Thema key={pfad.join('/')} modul={pfad[1]} thema={pfad[3]} />
           ) : pfad[0] === 'modul' && istModul(pfad[1]) ? (
             <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
-          ) : pfad[0] === 'plan' ? (
-            <Plan />
+          ) : pfad[0] === 'kalender' ? (
+            <Kalender offen={suche.get('tag') ?? undefined} />
           ) : pfad[0] === 'statistik' ? (
             <Statistik />
           ) : pfad[0] === 'vorschau' ? (
@@ -98,7 +98,7 @@ export function App({ update }: { update?: () => void }) {
           ) : pfad[0] === 'einstellungen' ? (
             <Einstellungen />
           ) : (
-            <Start />
+            <Plan />
           )}
         </div>
       </div>
@@ -136,11 +136,11 @@ function Leiste({ aktiv }: { aktiv: string[] }) {
 
   return (
     <nav className="leiste" aria-label="Hauptmenü">
-      <button aria-current={aktiv.length === 0} onClick={() => gehe('/')}>
-        Start
-      </button>
-      <button aria-current={aktiv[0] === 'plan'} onClick={() => gehe('/plan')}>
+      <button aria-current={aktiv.length === 0 || aktiv[0] === 'plan'} onClick={() => gehe('/')}>
         Lernplan
+      </button>
+      <button aria-current={aktiv[0] === 'kalender'} onClick={() => gehe('/kalender')}>
+        Kalender
       </button>
       <button aria-current={aktiv[0] === 'statistik'} onClick={() => gehe('/statistik')}>
         Statistik

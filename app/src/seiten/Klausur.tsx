@@ -23,7 +23,7 @@ export function Klausur({ id }: { id: string }) {
     return (
       <Leer titel="Diese Probeklausur gibt es nicht">
         <button className="knopf" onClick={() => gehe('/')}>
-          Zur Startseite
+          Zum Lernplan
         </button>
       </Leer>
     )

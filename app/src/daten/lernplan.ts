@@ -461,6 +461,12 @@ export function blockStand(block: Themenblock, stand: Lernstand, jetzt: Date): {
   }
 }
 
+/** Ob von einem geplanten Thema nichts mehr offen ist, auch wenn es erst an einem späteren Tag dran wäre. */
+export function blockFertig(block: Themenblock, stand: Lernstand, jetzt: Date): boolean {
+  const { gelesen, karten, fragen, aufgaben } = blockStand(block, stand, jetzt)
+  return gelesen && [karten, fragen, aufgaben].every((f) => f.fertig === f.gesamt)
+}
+
 export function heuteErledigt(zeit: string | undefined, jetzt: Date): boolean {
   return zeit !== undefined && Date.parse(zeit) >= tagesbeginn(jetzt)
 }

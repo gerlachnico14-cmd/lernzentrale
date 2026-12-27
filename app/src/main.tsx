@@ -40,7 +40,7 @@ class Auffang extends Component<{ children: ReactNode }, { fehler?: Error }> {
             location.reload()
           }}
         >
-          Zur Startseite
+          Zum Lernplan
         </button>
         <p className="gedaempft">Technische Meldung: {this.state.fehler.message}</p>
       </div>

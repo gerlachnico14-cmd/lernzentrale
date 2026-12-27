@@ -1,12 +1,12 @@
 // Verbindliches Datenformat für Inhalte und Lernstand.
 
 export const MODULE = [
-  { id: 'rewe', name: 'Rechnungswesen' },
-  { id: 'fp', name: 'Fortgeschrittene Programmierung' },
-  { id: 'algo', name: 'Algorithmen und Datenstrukturen' },
-  { id: 'netze', name: 'Computernetzwerke' },
-  { id: 'wima', name: 'Wirtschaftsmathematik' },
-  { id: 'wi', name: 'Wirtschaftsinformatik' },
+  { id: 'rewe', name: 'Rechnungswesen', kurz: 'ReWe' },
+  { id: 'fp', name: 'Fortgeschrittene Programmierung', kurz: 'Progr.' },
+  { id: 'algo', name: 'Algorithmen und Datenstrukturen', kurz: 'Algo' },
+  { id: 'netze', name: 'Computernetzwerke', kurz: 'Netze' },
+  { id: 'wima', name: 'Wirtschaftsmathematik', kurz: 'Mathe' },
+  { id: 'wi', name: 'Wirtschaftsinformatik', kurz: 'Winfo' },
 ] as const
 
 export type ModulId = (typeof MODULE)[number]['id']
