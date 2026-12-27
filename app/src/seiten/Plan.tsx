@@ -29,8 +29,8 @@ export function Plan() {
       <header>
         <h1>Lernplan</h1>
         <p className="gedaempft">
-          Jeder Tag gehört wenigen Modulen, und jedes Thema kommt am Stück dran: Skript, Karten, Fragen und Aufgaben. Der Plan entsteht jeden Morgen
-          neu. Was du nicht schaffst, verteilt er auf die übrigen Tage.
+          Tippe auf ein Thema, dann wählst du Skript, Karteikarten, Fragen oder Aufgaben. Was du heute nicht schaffst, verteilt der Plan morgen früh auf
+          die übrigen Tage.
         </p>
         <Auswahl
           titel="Module pro Tag, höchstens"

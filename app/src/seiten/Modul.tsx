@@ -222,7 +222,7 @@ function Klausurliste({ klausuren }: { klausuren: Probeklausur[] }) {
   )
 }
 
-function Videos({ videos }: { videos: Video[] }) {
+export function Videos({ videos }: { videos: Video[] }) {
   return (
     <details className="videos">
       <summary>{videos.length === 1 ? '1 Vorlesungsvideo' : `${videos.length} Vorlesungsvideos`}</summary>

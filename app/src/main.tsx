@@ -10,8 +10,13 @@ function Wurzel() {
   useEffect(() => {
     const aktualisiere = registerSW({
       onNeedRefresh: () => setUpdate(() => () => void aktualisiere(true)),
-      // Auch bei lange geöffneter App stündlich nach einer neuen Version sehen.
-      onRegisteredSW: (_url, r) => r && setInterval(() => void r.update().catch(() => {}), 3_600_000),
+      // Auch bei lange geöffneter App nach einer neuen Version sehen: stündlich und wenn sie wieder in den Vordergrund kommt.
+      onRegisteredSW: (_url, r) => {
+        if (!r) return
+        const sieheNach = () => void r.update().catch(() => {})
+        setInterval(sieheNach, 3_600_000)
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sieheNach())
+      },
     })
   }, [])
   return <App update={update} />

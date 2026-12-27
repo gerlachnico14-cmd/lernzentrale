@@ -13,6 +13,7 @@ import { Quiz } from './seiten/Quiz'
 import { Skript, type SkriptAnsicht } from './seiten/Skript'
 import { Start } from './seiten/Start'
 import { Statistik } from './seiten/Statistik'
+import { Thema } from './seiten/Thema'
 import { Vorschau } from './seiten/Vorschau'
 import { Timerleiste } from './teile/Timerleiste'
 import { AbgleichAnzeige, modulFarbe } from './teile/Kleinteile'
@@ -29,11 +30,11 @@ export function App({ update }: { update?: () => void }) {
     else document.documentElement.dataset.design = design
   }, [design])
 
-  // Eine neue Programmversion nur auf der Startseite laden, nie mitten im Lernen.
-  const aufStart = pfad.length === 0 && !suche.has('pdf')
+  // Eine neue Programmversion nur auf Übersichtsseiten laden, nie mitten im Lernen oder während einer Eingabe.
+  const uebersicht = (pfad.length === 0 || ['plan', 'statistik'].includes(pfad[0]) || (pfad[0] === 'modul' && pfad[2] !== 'dateien')) && !suche.has('pdf')
   useEffect(() => {
-    if (update && aufStart) update()
-  }, [update, aufStart])
+    if (update && uebersicht) update()
+  }, [update, uebersicht])
 
   if (!l.bereit) return null
 
@@ -84,7 +85,9 @@ export function App({ update }: { update?: () => void }) {
         <Leiste aktiv={pfad} />
         <div className="seite">
           {meldungen}
-          {pfad[0] === 'modul' && istModul(pfad[1]) ? (
+          {pfad[0] === 'modul' && istModul(pfad[1]) && pfad[2] === 'thema' && pfad[3] ? (
+            <Thema key={pfad.join('/')} modul={pfad[1]} thema={pfad[3]} />
+          ) : pfad[0] === 'modul' && istModul(pfad[1]) ? (
             <Modul key={pfad[1]} id={pfad[1]} reiter={pfad[2] ?? 'themen'} />
           ) : pfad[0] === 'plan' ? (
             <Plan />

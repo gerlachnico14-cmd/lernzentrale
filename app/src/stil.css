@@ -376,12 +376,64 @@ button:disabled {
 .uebungsplan h3 {
   color: var(--farbe);
 }
-/* Mehrere Knöpfe stehen unter dem Titel, neben den Klausuren ist für beides nebeneinander kein Platz. */
-.start .uebungsplan li:has(.knopf + .knopf) .titel {
-  flex-basis: 100%;
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--rand);
+  text-align: left;
 }
-.uebungsplan .fertig .titel {
+.zeile:disabled {
+  opacity: 1;
+}
+.zeile .titel {
+  flex: 1;
+  min-width: 0;
+}
+.zeile strong,
+.zeile small {
+  display: block;
+}
+.zeile.fertig .titel {
   opacity: 0.6;
+}
+.zeile .pfeil {
+  flex: none;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--leise);
+}
+.kacheln {
+  display: grid;
+  gap: 12px;
+}
+.kacheln .zeile {
+  min-height: 80px;
+  padding: 14px 20px;
+  border: 1px solid var(--rand);
+  border-radius: var(--rund);
+  background: var(--flaeche);
+}
+.kacheln .zeile.dran {
+  border-color: var(--farbe);
+  box-shadow: inset 0 0 0 1px var(--farbe);
+}
+.thema-seite {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  max-width: 640px;
+}
+.thema-seite .kacheln,
+.thema-seite .videos {
+  width: 100%;
+}
+.thema-seite .farbig {
+  color: var(--farbe);
+  font-weight: 700;
 }
 .erledigt {
   color: var(--gut);
