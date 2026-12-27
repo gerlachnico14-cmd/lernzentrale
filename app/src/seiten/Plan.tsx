@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { kalender, LERNBEGINN } from '../daten/kalender'
-import { MODULE_AM_TAG, tagName, type Ausblick, type Plan as Lernplan, type Plantag } from '../daten/lernplan'
+import { MODULE_AM_TAG, tagName, type Plan as Lernplan, type Plantag, type Rest } from '../daten/lernplan'
 import { lager, useLager } from '../daten/lager'
 import { MODULE, type ModulId } from '../daten/typen'
 import { gehe } from '../ort'
@@ -67,14 +67,19 @@ export function Plan() {
         <Tag tag={plan.tage[0]} heute />
       </section>
 
-      <section>
-        <h2>Passt alles hinein?</h2>
-        <ul className="ausblick">
-          {plan.ausblick.map((a) => (
-            <Modulzeile key={a.modul} a={a} />
-          ))}
-        </ul>
-      </section>
+      {plan.rest.length > 0 && (
+        <section>
+          <h2>Passt nicht mehr hinein</h2>
+          <p className="gedaempft">
+            Für diese Themen reicht die Zeit bis zur Klausur nicht. Lerne am Wochenende oder an einzelnen Tagen mehr, dann rücken sie in den Plan.
+          </p>
+          <ul className="planrest">
+            {plan.rest.map((r) => (
+              <Modulrest key={r.modul} rest={r} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2>Die nächsten Tage</h2>
@@ -127,29 +132,19 @@ function Erinnerungen({ plan }: { plan: Lernplan }) {
   )
 }
 
-function Modulzeile({ a }: { a: Ausblick }) {
+function Modulrest({ rest }: { rest: Rest }) {
   const { inhalte } = useLager()
-  const tag = a.letztes?.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })
-  const geplant = a.themen - a.themenOffen.length
   return (
-    <li style={modulFarbe(a.modul)}>
-      <span className="punkt" aria-hidden />
-      <span>
-        <strong>{name(a.modul)}</strong>
-        <span className="satz">
-          {a.themen === 0
-            ? 'Alle Themen waren schon dran, jetzt wird wiederholt'
-            : a.themenOffen.length === 0
-              ? `${a.themen === 1 ? 'Das letzte neue Thema kommt' : `Alle ${a.themen} neuen Themen kommen`} bis zum ${tag} dran`
-              : `${geplant} von ${a.themen} neuen Themen passen hinein`}
-        </span>
-        {a.themenOffen.length > 0 && <small>Keine Zeit mehr für: {a.themenOffen.map((t) => inhalte.themaTitel(a.modul, t)).join(', ')}</small>}
-        {a.uebungenOffen > 0 && (
-          <small>
-            {a.uebungenOffen} von {a.uebungen} Übungen sind nicht eingeplant. Du findest sie im Modul.
-          </small>
-        )}
-      </span>
+    <li className="modultag" style={modulFarbe(rest.modul)}>
+      <b className="farbig">{name(rest.modul)}</b>
+      <ul>
+        {rest.themen.map((t, i) => (
+          <li key={i}>
+            {t.neu ? '' : 'Vertiefen: '}
+            {inhalte.themaTitel(rest.modul, t.thema)}
+          </li>
+        ))}
+      </ul>
     </li>
   )
 }

@@ -5,7 +5,7 @@ import type { Plan, Plantag } from '../src/daten/lernplan'
 const tag = (datum: Date, rest: Partial<Plantag> = {}): Plantag => ({ datum, klausuren: [], module: [], minuten: 140, menge: 1, ...rest })
 const modultag = (modul: 'rewe' | 'wi', rest: Partial<Plantag['module'][number]> = {}) => ({ modul, wiederholungen: 0, klausurMorgen: false, themen: [], ...rest })
 const plan: Plan = {
-  ausblick: [],
+  rest: [],
   tage: [
     tag(new Date(2027, 0, 10)),
     tag(new Date(2027, 0, 11), { minuten: 0, menge: 0 }),

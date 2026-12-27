@@ -401,20 +401,8 @@ button:disabled {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--rand);
 }
-.ausblick li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rand);
-}
-.ausblick .punkt {
-  margin-top: 8px;
-}
-.ausblick strong,
-.ausblick small,
-.ausblick .satz {
-  display: block;
+.planrest {
+  margin-top: 12px;
 }
 .plantag {
   display: grid;

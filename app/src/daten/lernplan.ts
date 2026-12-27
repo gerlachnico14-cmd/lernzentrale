@@ -77,22 +77,16 @@ export interface Plantag {
   menge: number
 }
 
-/** Ob bis zur Klausur alles drankommt */
-export interface Ausblick {
+/** Themen eines Moduls, die bis zur Klausur nicht mehr hineinpassen, ganz neue und solche zum Vertiefen */
+export interface Rest {
   modul: ModulId
-  /** Themen mit neuen Karten oder ungelesenem Skript */
-  themen: number
-  /** Tag, an dem das letzte neue Thema geplant ist */
-  letztes?: Date
-  /** Neue Themen, die nicht mehr hineinpassen */
-  themenOffen: string[]
-  uebungen: number
-  uebungenOffen: number
+  themen: { thema: string; neu: boolean }[]
 }
 
 export interface Plan {
   tage: Plantag[]
-  ausblick: Ausblick[]
+  /** Leer, wenn alles hineinpasst */
+  rest: Rest[]
 }
 
 interface Einheit extends Themenblock {
@@ -154,7 +148,7 @@ function rechne(
 ): { plan: Plan; knapp: Set<ModulId> } {
   const heute = tagesbeginn(jetzt)
   const module = sammle(inhalte, morgen, stand, heute, schwach)
-  if (module.length === 0) return { plan: { tage: [], ausblick: [] }, knapp: new Set() }
+  if (module.length === 0) return { plan: { tage: [], rest: [] }, knapp: new Set() }
 
   const letzter = Math.max(...module.map((m) => m.klausurTag))
   const kalender = new Date(heute)
@@ -169,7 +163,6 @@ function rechne(
   const probe = legeProbeklausuren(module, mengen, moduleAmTag)
   ordneEinheiten(module, knapp)
 
-  const letztes = new Map<ModulRest, number>()
   const tage = mengen.map((menge, d): Plantag => {
     const tag: Plantag = { datum: datum(d), klausuren: klausuren(d), module: [], minuten: 0, menge }
     if (menge === 0) return tag
@@ -189,7 +182,6 @@ function rechne(
       const themen = i > 0 && rest <= 0 && menge < 1 ? [] : nimmThemen(m, d, rest * anteil)
       const neueKarten = summe(themen.map((t) => t.karten.length))
       if (neueKarten > 0) m.stapel.push({ anzahl: neueKarten, ab: d + ABSTAENDE[0], stufe: 1 })
-      if (themen.some((t) => t.neu)) letztes.set(m, d)
       rest -= summe(themen.map((t) => t.minuten))
       tag.module[dran.indexOf(m)].themen = themen
     })
@@ -199,20 +191,11 @@ function rechne(
     return tag
   })
 
-  for (const m of module) {
-    const d = fuelleAuf(m, tage)
-    if (d !== undefined) letztes.set(m, Math.max(d, letztes.get(m) ?? 0))
-  }
-
-  const ausblick = module.map((m) => ({
-    modul: m.id,
-    themen: m.themen,
-    letztes: letztes.has(m) ? datum(letztes.get(m)!) : undefined,
-    themenOffen: m.einheiten.filter((e) => e.neu).map((e) => e.thema),
-    uebungen: m.uebungen,
-    uebungenOffen: summe(m.einheiten.map((e) => e.fragen.length + e.aufgaben.length)),
-  }))
-  return { plan: { tage, ausblick }, knapp: new Set(module.filter((m) => m.einheiten.some((e) => e.neu && e.gewicht > 1)).map((m) => m.id)) }
+  for (const m of module) fuelleAuf(m, tage)
+  const rest = module
+    .filter((m) => m.einheiten.length > 0)
+    .map((m) => ({ modul: m.id, themen: m.einheiten.map(({ thema, neu }) => ({ thema, neu })) }))
+  return { plan: { tage, rest }, knapp: new Set(module.filter((m) => m.einheiten.some((e) => e.neu && e.gewicht > 1)).map((m) => m.id)) }
 }
 
 /** Wie dringend das Modul ist: seine Arbeit je Tag, mal die Tage seit dem letzten Mal. */
@@ -275,10 +258,9 @@ function nimmThemen(m: ModulRest, d: number, ziel: number): Themenblock[] {
 
 /**
  * Was übrig geblieben ist, kommt an die Tage des Moduls, an denen noch am meisten Platz ist. Passt ein Thema
- * nicht, kommt auch kein weniger wichtiges dran. Gibt den letzten Tag zurück, der dadurch ein neues Thema bekommen hat.
+ * nicht, kommt auch kein weniger wichtiges dran.
  */
-function fuelleAuf(m: ModulRest, tage: Plantag[]): number | undefined {
-  let letzter: number | undefined
+function fuelleAuf(m: ModulRest, tage: Plantag[]): void {
   let ausgelassen = 0
   for (const e of [...m.einheiten].sort((a, b) => b.gewicht - a.gewicht)) {
     if (e.gewicht < ausgelassen) break
@@ -299,9 +281,7 @@ function fuelleAuf(m: ModulRest, tage: Plantag[]): number | undefined {
     m.einheiten.splice(m.einheiten.indexOf(e), 1)
     tage[d].module.find((x) => x.modul === m.id)!.themen.push(alsBlock(e))
     tage[d].minuten += Math.round(e.minuten)
-    if (e.neu) letzter = Math.max(d, letzter ?? 0)
   }
-  return letzter
 }
 
 /** Noch offene Arbeit je Modul mit kommender Klausur, aufgeteilt in Einheiten zu je einem Thema. */

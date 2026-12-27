@@ -99,9 +99,9 @@ describe('Lernplan', () => {
   })
 
   it('schafft alle Themen vor der Klausur, am Tag davor kommt nichts Neues', () => {
-    for (const a of plan.ausblick) expect(a).toMatchObject({ themen: 6, themenOffen: [], uebungenOffen: 0 })
+    expect(plan.rest).toEqual([])
+    expect(bloecke(plan).filter((b) => b.neu)).toHaveLength(4 * 6)
     for (const b of bloecke(plan)) expect(b.tag).toBeLessThan(KLAUSURTAG[b.modul] - (b.neu ? 1 : 0))
-    for (const a of plan.ausblick) expect(a.letztes).toEqual(plan.tage[Math.max(...bloecke(plan).filter((b) => b.modul === a.modul && b.neu).map((b) => b.tag))].datum)
   })
 
   it('hält die Reihenfolge der Unterlagen ein, selten Gefragtes und Vertiefen kommen zuletzt', () => {
@@ -111,12 +111,12 @@ describe('Lernplan', () => {
   it('nimmt bei zu wenig Zeit die wichtigsten Themen zuerst und sagt, was nicht hineinpasst', () => {
     const jetzt = new Date(2027, 0, 13, 9)
     const knapp = plane([], jetzt)
-    const rewe = knapp.ausblick.find((a) => a.modul === 'rewe')!
-    expect(rewe.themenOffen).toContain('selten')
+    const offen = knapp.rest.find((r) => r.modul === 'rewe')!.themen.filter((t) => t.neu).map((t) => t.thema)
+    expect(offen).toContain('selten')
     const geplant = bloecke(knapp).filter((b) => b.modul === 'rewe' && b.neu).map((b) => b.thema)
     expect(geplant).toEqual(['a', 'gross', 'd', 'b', 'c'].slice(0, geplant.length))
     expect(geplant.length).toBeGreaterThan(0)
-    expect(geplant.length + rewe.themenOffen.length).toBe(6)
+    expect(geplant.length + offen.length).toBe(6)
   })
 
   it('verteilt die Arbeit gleichmäßig: kein Modul bleibt lange liegen, kein Tag ist überladen', () => {
@@ -210,7 +210,7 @@ describe('Lernplan', () => {
   it('holt Verpasstes nach, statt es zu streichen', () => {
     const spaeter = plane([], new Date(2026, 11, 30, 9))
     expect(bloecke(spaeter)[0].karten).toEqual(bloecke(plan)[0].karten)
-    for (const a of spaeter.ausblick) expect(a.themenOffen).toEqual([])
+    expect(spaeter.rest).toEqual([])
   })
 
   it('lässt richtig Beantwortetes weg und plant Falsches erneut ein', () => {
@@ -235,7 +235,7 @@ describe('Lernplan', () => {
     const frei = plane(gelernt, JETZT, { ausnahmen: new Map([[tagName(plan.tage[tag].datum), 0]]) })
     expect(frei.tage[tag]).toMatchObject({ menge: 0, minuten: 0, module: [] })
     expect(proben(frei)).toHaveLength(8)
-    for (const a of frei.ausblick) expect(a.themenOffen).toEqual([])
+    expect(frei.rest).toEqual([])
     const immer = plane(gelernt, JETZT, { ausnahmen: new Map(plan.tage.slice(0, 7).map((t) => [tagName(t.datum), 0])) })
     expect(immer.tage.slice(0, 7).every((t) => t.module.length === 0)).toBe(true)
     expect(immer.tage.flatMap((t) => t.module.filter((m) => m.modul === bloecke(plan)[0].modul))[0].wiederholungen).toBe(5)
