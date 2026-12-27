@@ -1115,6 +1115,15 @@ meter {
 }
 
 /* Vorschau */
+.ganze-module {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 20px;
+}
+.ganze-module .knopf {
+  white-space: normal;
+}
 .vorschau > header {
   display: flex;
   justify-content: space-between;
@@ -1139,6 +1148,7 @@ meter {
 }
 .entwurf {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 18px 20px;
   margin-bottom: 12px;
@@ -1523,6 +1533,9 @@ input[type='checkbox'] {
 }
 
 /* Text der Inhalte */
+.text {
+  overflow-wrap: break-word;
+}
 .text > * + * {
   margin-top: 0.7em;
 }
@@ -1546,6 +1559,7 @@ input[type='checkbox'] {
   color: var(--blau);
 }
 .tabelle {
+  position: relative;
   overflow-x: auto;
 }
 .text table {

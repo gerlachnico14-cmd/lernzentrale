@@ -18,6 +18,7 @@ export function Vorschau({ modul }: { modul?: ModulId }) {
   const { inhalte, stand } = useLager()
   const [reiter, setReiter] = useState<Status>('entwurf')
   const [bearbeitet, setBearbeitet] = useState<Eintrag>()
+  const [sicher, setSicher] = useState<ModulId>()
 
   const imModul = inhalte.eintraege.filter((e) => !modul || modulVon(e.id) === modul)
   const sichtbar = imModul.filter((e) => stand.statusVon(e.id) === reiter)
@@ -49,6 +50,31 @@ export function Vorschau({ modul }: { modul?: ModulId }) {
           </button>
         ))}
       </nav>
+      {reiter === 'entwurf' && sichtbar.length > 0 && (
+        <section className="ganze-module">
+          <h2>Ganzes Modul annehmen</h2>
+          <div className="knoepfe">
+            {MODULE.map((m) => {
+              const offen = sichtbar.filter((e) => modulVon(e.id) === m.id)
+              if (offen.length === 0) return null
+              return sicher === m.id ? (
+                <span key={m.id} className="knoepfe" style={modulFarbe(m.id)}>
+                  <button className="knopf farbig" onClick={() => void setze(offen, 'angenommen').then(() => setSicher(undefined))}>
+                    {m.name}: {offen.length === 1 ? 'Entwurf' : `alle ${offen.length}`} wirklich annehmen
+                  </button>
+                  <button className="knopf still" onClick={() => setSicher(undefined)}>
+                    Abbrechen
+                  </button>
+                </span>
+              ) : (
+                <button key={m.id} className="knopf" onClick={() => setSicher(m.id)}>
+                  {m.name} <small>{offen.length}</small>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
       {sichtbar.length === 0 && (
         <Leer titel={reiter === 'entwurf' ? 'Keine offenen Entwürfe' : 'Nichts vorhanden'}>
           {reiter === 'entwurf' && <p>Neue Inhalte erscheinen hier nach dem Abgleich.</p>}
